@@ -78,8 +78,20 @@ export function createTurnTaker(options = {}) {
     },
 
     /** Call regularly (every ~250 ms). Returns actions. */
-    tick(now, { composing = false } = {}) {
+    tick(now, { composing = false, blindSince = null } = {}) {
       const actions = [];
+      // No captions (the call is on this phone): we cannot know whose turn it is, so a long message
+      // being written is the signal. blindSince is when that message was started.
+      if (blindSince != null && s.phase === 'idle') {
+        if (s.blindFor !== blindSince) { s.blindFor = blindSince; s.blindFillers = 0; }
+        const since = now - Math.max(blindSince, s.lastFillerAt ?? 0);
+        const need = s.blindFillers === 0 ? o.holdAfterMs : o.holdRepeatMs;
+        if (s.blindFillers < o.maxFillersPerTurn && since >= need) {
+          s.blindFillers += 1;
+          s.lastFillerAt = now;
+          actions.push({ type: 'holdFiller' });
+        }
+      }
       if (s.phase === 'theirs' && s.lastTheirsAt != null && now - s.lastTheirsAt >= o.yourTurnAfterMs) {
         s.phase = 'yours';
         s.yourTurnSince = s.lastTheirsAt;

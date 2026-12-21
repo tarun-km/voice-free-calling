@@ -155,7 +155,7 @@ function nativeIn() {
   return {
     kind: 'native',
     async available() {
-      return window.VFCNative.asrAvailable() ? { ok: true } : { ok: false, reason: 'No speech recognition service on this phone. Install or enable Google speech services.' };
+      return window.VFCNative.asrAvailable() ? { ok: true } : { ok: false, reason: 'This phone has no speech recognition service. Install or turn on Google Speech Services for captions. You can still type and speak.' };
     },
     start(lang, onText, onState) {
       active = true;
@@ -180,7 +180,7 @@ function webIn() {
   return {
     kind: 'web',
     async available() {
-      if (!Rec) return { ok: false, reason: 'This browser has no speech recognition. Use Chrome or Edge, the Android app, or the Windows app.' };
+      if (!Rec) return { ok: false, reason: 'This browser cannot write captions. Chrome or Edge can, and so can the Windows and Android apps. You can still type and speak.' };
       return { ok: true };
     },
     start(lang, onText, onState) {
@@ -199,7 +199,7 @@ function webIn() {
           }
         };
         rec.onerror = (e) => {
-          if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { active = false; onState?.('error', 'Microphone permission was refused.'); }
+          if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { active = false; onState?.('error', 'Captions need the microphone. Allow it in your browser or system settings, then turn captions on again.'); }
           else if (e.error !== 'no-speech' && e.error !== 'aborted') onState?.('error', e.error);
         };
         rec.onend = () => { if (active) setTimeout(() => active && begin(), 250); else onState?.('stopped'); };
@@ -218,8 +218,8 @@ function desktopIn() {
     kind: 'vosk',
     async available(lang) {
       const st = await window.vfcDesktop.asr.status(lang);
-      if (!st.supported) return { ok: false, reason: `No offline caption model for this language yet. Supported: ${st.languages.join(', ')}.` };
-      if (!st.downloaded) return { ok: false, reason: 'Offline captions need a one-time model download.', action: 'download', size: st.size };
+      if (!st.supported) return { ok: false, reason: 'Offline captions are ready for English and Hindi only so far. You can still type and speak in your language.' };
+      if (!st.downloaded) return { ok: false, reason: 'Captions work offline after one download. Nothing you or they say leaves this computer.', action: 'download', size: st.size };
       return { ok: true };
     },
     async start(lang, onText, onState) {
@@ -241,6 +241,28 @@ function desktopIn() {
 export function vibrate(ms = 200) {
   if (window.VFCNative?.vibrate) return window.VFCNative.vibrate(ms);
   navigator.vibrate?.(ms);
+}
+
+/** A phone (app or mobile browser), where the call may be happening on this same device. */
+export function isPhone() {
+  const forced = new URLSearchParams(location.search).get('device');
+  if (forced) return forced === 'phone';
+  return platform() === 'android' || (platform() === 'web' && /Android|iPhone/i.test(navigator.userAgent));
+}
+
+let lock = null;
+/** Keep the screen on during a conversation. */
+export async function keepAwake(on) {
+  if (window.VFCNative?.keepAwake) { window.VFCNative.keepAwake(!!on); return; }
+  try {
+    if (on) lock = await navigator.wakeLock?.request('screen');
+    else { await lock?.release(); lock = null; }
+  } catch { /* not allowed or not supported: harmless */ }
+}
+
+/** Tell the native shell which colour sits behind the system bars. */
+export function setChrome(color, light) {
+  window.VFCNative?.setChrome?.(color, !!light);
 }
 
 export function openLink(url) {

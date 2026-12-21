@@ -17,25 +17,31 @@ const origin = await new Promise((resolve, reject) => {
 });
 
 const base = `${origin}/?demo=1`;
-const PHONE = [412, 915];
+const PHONE = [412, 892];
+const WIDE = [1440, 900];
+const T = '&route=talk&device=phone';
 const shots = [
   ['01-welcome', '&obstep=0', PHONE],
-  ['02-profiles', '&obstep=1&profile=deaf,motor', PHONE],
+  ['02-what-fits-you', '&obstep=1&profile=deaf,typing', PHONE],
   ['03-home', '&profile=typing&seed=1&name=Asha', PHONE],
-  ['04-call-typing', '&profile=typing&route=talk', PHONE],
-  ['05-call-pictures-hindi', '&profile=pictures&route=talk&lang=hi&ui=hi', PHONE],
-  ['06-call-deaf-lowvision', '&profile=deaf,lowvision&route=talk', PHONE],
-  ['07-call-hard-of-hearing-light', '&profile=hoh&route=talk&theme=light', PHONE],
-  ['08-call-simple-guided', '&profile=simple&route=talk', PHONE],
-  ['09-call-motor-scanning', '&profile=motor&route=talk&scan=1', PHONE],
-  ['10-insights', '&profile=typing&seed=1&route=insights', PHONE],
-  ['11-settings', '&profile=typing&route=settings', PHONE],
-  ['12-desktop-call', '&profile=typing&route=talk', [1440, 900]],
-  ['13-desktop-home', '&profile=typing&seed=1&name=Asha', [1440, 900]],
+  ['04-your-turn', `&profile=typing${T}`, PHONE],
+  ['05-they-are-talking', `&profile=deaf${T}&turn=theirs&type=0`, PHONE],
+  ['06-pictures-hindi', `&profile=pictures${T}&lang=hi&ui=hi`, PHONE],
+  ['07-fraud-guard', `&profile=typing${T}&guard=1&type=0`, PHONE],
+  ['08-recorded-menu', `&profile=typing${T}&menu=1&type=0`, PHONE],
+  ['09-low-vision', `&profile=lowvision,deaf${T}&type=0`, PHONE],
+  ['10-one-switch', `&profile=motor${T}&scan=1&type=0`, PHONE],
+  ['11-step-by-step', `&profile=simple${T}`, PHONE],
+  ['12-light', `&profile=hoh${T}&theme=light&turn=theirs`, PHONE],
+  ['13-before-the-call', `&profile=typing${T}&pre=1&name=Asha`, PHONE],
+  ['14-is-it-working', '&profile=typing&seed=1&route=insights', PHONE],
+  ['15-desktop-call', '&profile=typing&route=talk&turn=theirs&device=desktop', WIDE],
+  ['16-desktop-home', '&profile=typing&seed=1&name=Asha', WIDE],
 ];
+const only = process.argv[2]; // npm run screenshots -- 04
 
 try {
-  for (const [name, q, [w, h]] of shots) {
+  for (const [name, q, [w, h]] of shots.filter(([n]) => !only || n.startsWith(only))) {
     // Headless browsers enforce a minimum window width, so phone sizes render inside an exact-size iframe.
     const url = w > 1000 ? `${base}${q}` : `${origin}/__frame?w=${w}&h=${h}&src=${encodeURIComponent(`/?demo=1${q}`)}`;
     shot(url, `${out}/${name}.png`, w, h, w > 1000 ? 1 : 1.5);

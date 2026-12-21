@@ -28,7 +28,7 @@ export const PROFILES = [
   {
     id: 'motor', icon: '✋',
     label: { en: 'I have limited hand movement', hi: 'मेरे हाथ कम चलते हैं' },
-    hint: { en: 'Huge buttons and one-switch scanning.', hi: 'बहुत बड़े बटन और एक-स्विच स्कैनिंग।' },
+    hint: { en: 'Huge buttons, or one switch for everything.', hi: 'बहुत बड़े बटन, या सब कुछ एक स्विच से।' },
   },
   {
     id: 'lowvision', icon: '👁️',
@@ -62,10 +62,11 @@ const BASE = {
   reduceMotion: false,
   guided: false,
   confirmEnd: false,
-  nav: ['home', 'talk', 'phrases', 'history', 'insights', 'settings'],
+  calm: false, // large single-column home instead of the visual one
+  nav: ['home', 'phrases', 'talk', 'history', 'settings'],
 };
 
-export function resolveConfig(ids = []) {
+export function resolveConfig(ids = [], { scanMode = 'off' } = {}) {
   const on = new Set(ids.filter((id) => PROFILES.some((p) => p.id === id)));
   if (on.size === 0) on.add('typing');
   const c = { ...BASE, profiles: [...on] };
@@ -94,7 +95,10 @@ export function resolveConfig(ids = []) {
   }
 
   if (has('motor')) {
-    c.scanning = true;
+    // Scanning is a choice, not a default: many people with tremor or weak grip press large buttons
+    // fine, and tap-anywhere scanning would take that away.
+    c.scanning = scanMode !== 'off';
+    c.calm = true;
     c.targetSize = Math.max(c.targetSize, 88);
     c.gap = Math.max(c.gap, 20);
     c.columns = Math.min(c.columns, 2);
@@ -105,6 +109,7 @@ export function resolveConfig(ids = []) {
 
   if (has('lowvision')) {
     c.theme = 'contrast';
+    c.calm = true;
     c.fontScale = Math.max(c.fontScale, 1.4);
     c.captionScale = Math.max(c.captionScale, 1.7);
     c.targetSize = Math.max(c.targetSize, 72);
@@ -114,6 +119,7 @@ export function resolveConfig(ids = []) {
 
   if (has('simple')) {
     c.guided = true;
+    c.calm = true;
     c.maxChoices = 6;
     c.prediction = false;
     c.reduceMotion = true;
@@ -131,7 +137,7 @@ export function designMetrics(c) {
     targetSizePx: c.targetSize,
     meetsWcagTargetAAA: c.targetSize >= 44,
     bodyTextPx: Math.round(18 * c.fontScale),
-    captionTextPx: Math.round(22 * c.captionScale * c.fontScale),
+    captionTextPx: Math.round(24 * c.captionScale * c.fontScale),
     choicesPerScreen: Number.isFinite(c.maxChoices) ? c.maxChoices : 'unlimited',
     navItems: c.nav.length,
     singleSwitchOperable: c.scanning,

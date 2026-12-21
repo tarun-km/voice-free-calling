@@ -25,3 +25,9 @@ export function duration(ms) {
   const s = Math.round(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+
+/** Indic scripts need more line height and no negative tracking. */
+export const isIndic = (s) => /[\u0900-\u0DFF]/.test(s || '');
+
+/** The Lens: them (stripes) and you (halftone). State comes from the nearest [data-turn]. */
+export const lens = (extra = '') => `<span class="lens" aria-hidden="true"><i class="them"></i><i class="you"></i>${extra ? `<i class="${extra}"></i>` : ''}</span>`;

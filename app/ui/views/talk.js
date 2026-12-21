@@ -1,621 +1,723 @@
 // The conversation screen: the one job this product must do flawlessly.
-// Layout adapts to the resolved profile: typing (prediction), pictures (big tiles that speak),
-// captions-first (hard of hearing), guided steps (simple), and single-switch scanning (motor).
-import { icon } from '../icons.js';
-import { esc, $ } from '../dom.js';
-import { scenarios, scenario as getScenario, findPhrase, corePhrases, pick, openingScript, fillerPhrase, prepareSpeech } from '../../core/phrases.js';
+//
+// One fixed screen, nothing important below the fold:
+//   turn card   whose turn it is, in colour, words and the Lens (them = stripes, you = halftone)
+//   captions    the newest thing they said is the biggest thing on screen
+//   dock        quick replies, composer, and a tray for phrases, pictures or keys
+// The dock changes with the person's profile: typing, pictures, captions-first, or guided steps.
+import { icon, PHRASE_ICON, TOPIC_ICON } from '../icons.js';
+import { esc, $, isIndic, lens } from '../dom.js';
+import { label } from '../labels.js';
+import { corePhrases, pick, openingScript, fillerPhrase, prepareSpeech, speakable, findPhrase } from '../../core/phrases.js';
 import { applyWord } from '../../core/predict.js';
 import { parseIvr, mergeMenu } from '../../core/ivr.js';
+import { asksForSecret } from '../../core/safety.js';
 import { createTurnTaker } from '../../core/turn.js';
 import { createTranscript, addEntry, endTranscript, pruneHistory } from '../../core/transcript.js';
 import { countWords } from '../../core/metrics.js';
 import { variant } from '../../core/experiments.js';
-import { createSpeechIn, vibrate, placeCall, setSpeakerphone } from '../../platform/speech.js';
+import { dialString } from '../../core/settings.js';
+import { createSpeechIn, vibrate, placeCall, setSpeakerphone, keepAwake, isPhone } from '../../platform/speech.js';
 import { playDtmf } from '../../platform/dtmf.js';
 
 let S = null;
 
+const layoutOf = (cfg) => (cfg.guided ? 'guided' : cfg.layout);
+/** Is the call on this very phone? Then no app may listen to it, so captions start off. */
+const onThisPhone = (app) => S.mode === 'call' && isPhone() && (app.state.settings.callDevice || 'this') === 'this';
+
 function startSession(app) {
   const p = app.route.params || {};
   const s = app.state.settings;
+  const layout = layoutOf(app.cfg);
   const mode = p.mode === 'face' ? 'face' : 'call';
   S = {
     id: `s${Date.now()}`,
     mode,
     contact: p.contact || '',
     number: p.number || '',
-    dial: p.dial || '',
-    scenario: p.scenario || 'general',
+    typed: '', // a number typed on the pre-call screen
+    menuKeys: p.menuKeys || '',
+    topic: p.scenario || 'general',
     phase: mode === 'call' ? 'precall' : 'live',
     transcript: createTranscript({ mode, contact: p.contact || '', lang: s.lang }),
     turn: createTurnTaker({ yourTurnAfterMs: s.yourTurnAfterSec * 1000, holdAfterMs: s.holdAfterSec * 1000 }),
-    compose: '',
-    keystrokes: 0,
-    composeStart: null,
-    usedSuggestion: false,
-    lastKeyAt: 0,
-    menu: [],
-    interim: '',
-    captionsOn: s.captionsOn,
-    captionState: 'off',
-    captionNote: '',
-    captionAction: null,
-    speaking: false,
-    startedAt: Date.now(),
-    liveAt: mode === 'face' ? Date.now() : null,
-    showKeypad: false,
-    showKeyboard: app.cfg.layout === 'type',
-    guidedStep: 0,
+    compose: '', keystrokes: 0, composeStart: null, usedSuggestion: false,
+    menu: [], guard: false, interim: '',
+    captionsOn: s.captionsOn, listening: false, note: '', noteAction: null,
+    current: null, queue: Promise.resolve(), epoch: 0, spokenText: '',
+    startedAt: Date.now(), liveAt: null, logged: false,
+    tray: layout === 'symbols' ? 'pictures' : layout === 'guided' ? 'guide' : window.innerWidth >= 980 ? 'phrases' : null,
+    keyboard: layout === 'type',
+    step: 0,
+    held: false,
     asr: createSpeechIn(s.captionEngine),
-    timers: [],
-    warnedVoice: false,
+    timers: [], warned: false, menuAge: 0,
   };
   if (app.demo) seedDemo(app);
 }
 
-// ------------------------------------------------------------------ render
+// ================================================================ render
 export function render(app) {
   if (!S) startSession(app);
+  if (S.phase === 'precall') return precall(app);
   const { t, cfg } = app;
-  const title = S.contact || (S.mode === 'call' ? t('callWith') : t('faceToFace'));
-  const hero = cfg.captions === 'hero';
-
-  return `<div class="talk" data-layout="${cfg.layout}">
-    <header class="talk-head" data-scan-group>
-      <div class="talk-title"><h2>${esc(title)}</h2><div class="row nowrap"><span class="status" id="talk-status" role="status" aria-live="polite"></span><span class="muted" id="talk-timer">00:00</span></div></div>
-      <button class="icon-btn ${S.captionsOn ? 'on' : ''}" id="talk-mic" data-scan data-action="talk-mic" aria-pressed="${S.captionsOn}" aria-label="${esc(t('captionsTitle'))}">${icon(S.captionsOn ? 'mic' : 'micOff')}</button>
-      <button class="btn btn-danger" data-scan data-action="talk-end" aria-label="${esc(t('endCall'))}">${icon('phoneOff')} <span aria-hidden="true">${esc(t('endCall'))}</span></button>
+  return `<main class="talk" id="talk" data-layout="${layoutOf(cfg)}" data-turn="idle">
+    <header class="t-head" data-scan-group>
+      <div class="grow"><h2>${esc(title(app))}</h2><span class="timer" id="t-timer" role="timer">00:00</span></div>
+      <button class="round ${S.captionsOn ? 'on' : ''}" id="t-mic" data-scan data-action="t-mic" aria-pressed="${S.captionsOn}" aria-label="${esc(t('captionsTitle'))}">${icon(S.captionsOn ? 'captions' : 'captionsOff')}</button>
+      <button class="btn danger" data-scan data-action="t-end">${icon('phoneOff')}${esc(t('endCall'))}</button>
     </header>
-    <div class="turn-banner" id="talk-yourturn" hidden>${icon('spark')} ${esc(t('yourTurn'))}</div>
-    <div class="talk-body ${hero ? 'hero' : ''}">
-      <section class="stack" aria-label="${esc(t('captionsTitle'))}">
-        ${S.phase === 'precall' ? precall(app) : ''}
-        <div class="captions" id="talk-caps" aria-live="polite"></div>
-        <div id="talk-ivr"></div>
-      </section>
-      <section class="stack" id="talk-input">${inputPanel(app)}</section>
-    </div>
-  </div>`;
+    <section class="stage" aria-label="${esc(t('captionsTitle'))}">
+      <div class="turn">${lens('hold')}<div class="grow"><h3 id="t-turn" role="status"></h3><p id="t-sub"></p></div></div>
+      <div class="caps-wrap"><div class="caps" id="t-caps" tabindex="0" role="log" aria-live="off" aria-label="${esc(t('transcript'))}"></div>
+        <button class="btn card newest" id="t-newest" data-action="t-newest" hidden>${icon('down')}${esc(t('newest'))}</button></div>
+      <div class="alerts" id="t-alerts"></div>
+      <div class="sr-only" id="t-live" aria-live="polite"></div>
+    </section>
+    <section class="dock" id="t-dock" aria-label="${esc(t('yourReplies'))}">${dock(app)}</section>
+  </main>`;
 }
+
+const title = (app) => S.contact || S.number || S.typed || (S.mode === 'call' ? app.t('callWith') : app.t('faceToFace'));
 
 function precall(app) {
   const { t, state, cfg } = app;
   const s = state.settings;
-  const canDial = app.platform === 'android' || /Android|iPhone/i.test(navigator.userAgent);
-  return `<div class="card precall" id="talk-precall">
-    <h3>${esc(t('precallTitle'))}</h3>
-    <div class="step-head"><span class="step-num">1</span><span>${esc(S.number ? t('precall1', { number: S.number }) : t('precall1NoNumber'))}</span></div>
-    ${app.platform === 'android' ? '' : `<div class="step-head"><span class="step-num">2</span><span>${esc(t('precall2'))}</span></div>`}
-    <div class="step-head"><span class="step-num">${app.platform === 'android' ? 2 : 3}</span><span>${esc(t('precall3'))}</span></div>
-    ${app.platform === 'android' ? `<p class="hint">Captions during a phone call: Android does not let other apps hear the call. Turn on Live Caption (press a volume button, then the captions icon) if your phone has it, or open Voice-Free Calling on a second phone or computer next to this one. Your typed replies are still spoken here.</p>` : ''}
-    <p class="muted">${esc(t('scriptCard'))}</p>
-    <div class="script-card">${esc(openingScript(s.lang, s.name, cfg.opening))}</div>
-    <div class="row" data-scan-group>
-      ${canDial ? `<button class="btn btn-card grow" data-scan data-action="talk-dial">${icon('phone')} ${esc(t('callNow'))}</button>` : ''}
-      <button class="btn btn-accent btn-xl grow" data-scan data-action="talk-answered">${icon('check')} ${esc(t('answered'))}</button>
-      <button class="btn grow" data-scan data-action="talk-menu-call">${icon('hash')} IVR</button>
+  const phone = isPhone();
+  const here = onThisPhone(app);
+  const who = S.number ? `<strong>${esc(S.number)}</strong>` : esc(t('theNumber'));
+  const steps = here ? [t('stepCall'), t('stepReturn'), t('stepAnswered')]
+    : [t('stepDialOther', { number: '\u0000' }), t('stepNear'), t('stepAnswered')];
+  return `<main class="talk pre" id="talk" data-turn="idle">
+    <header class="t-head" data-scan-group>
+      <button class="round" data-scan data-action="t-cancel" aria-label="${esc(t('back'))}">${icon('back')}</button>
+      <h2 class="grow">${esc(S.contact || t('startCall'))}</h2>
+    </header>
+    <div class="body enter">
+      ${phone ? `<section class="panel graphite" data-scan-group><h3>${esc(t('whereCall'))}</h3>
+        <div class="seg" role="radiogroup" aria-label="${esc(t('whereCall'))}">
+          <button role="radio" data-scan data-action="t-device" data-v="this" aria-checked="${here}">${icon('mobile')}${esc(t('thisPhone'))}</button>
+          <button role="radio" data-scan data-action="t-device" data-v="other" aria-checked="${!here}">${icon('phoneCall')}${esc(t('otherPhone'))}</button>
+        </div>
+        <p class="hint">${esc(here ? t('thisPhoneNote') : t('otherPhoneNote'))}</p></section>` : ''}
+      <section class="panel lime on-lime">
+        ${S.number ? `<div class="row spread wrap"><span class="dialno">${esc(S.number)}</span>${here ? `<button class="btn black" data-scan data-action="t-dial">${icon('phone')}${esc(t('callNow'))}</button>` : ''}</div>`
+          : `<label class="field" for="t-num">${esc(t('number'))}</label>
+             <div class="row"><input class="grow" type="tel" id="t-num" data-scan data-input="t-num" inputmode="tel" maxlength="20" value="${esc(S.typed)}" placeholder="1800 123 4567" style="background:#fff;color:#000">${here ? `<button class="round" style="background:#000;color:#fff" data-scan data-action="t-dial" aria-label="${esc(t('callNow'))}">${icon('phone')}</button>` : ''}</div>`}
+      </section>
+      <section class="panel graphite"><ol class="how">${steps.map((x) => `<li><span>${esc(x).replace('\u0000', who)}</span></li>`).join('')}</ol></section>
+      <section class="panel white">
+        <div class="row spread"><h3>${esc(t('scriptCard'))}</h3><button class="round" style="background:var(--accent);color:#000" data-scan data-action="t-preview" aria-label="${esc(t('testVoice'))}">${icon('volume')}</button></div>
+        <p style="font-size:calc(19px*var(--fs));font-weight:500">${esc(openingScript(s.lang, s.name, cfg.opening))}</p>
+      </section>
+      <div class="sticky-cta stack tight" data-scan-group>
+        <button class="btn lime xl block" data-scan data-action="t-answered">${icon('check')}${esc(t('answered'))}</button>
+        <button class="btn block" data-scan data-action="t-menu-call">${icon('hash')}${esc(t('itsAMenu'))}</button>
+      </div>
     </div>
-  </div>`;
+  </main>`;
 }
 
-function inputPanel(app) {
-  const { cfg } = app;
-  if (cfg.guided) return guided(app);
+// ---------------------------------------------------------------- dock
+function dock(app) {
+  const layout = layoutOf(app.cfg);
   const parts = [];
-  if (cfg.layout === 'symbols' && !S.showKeyboard) parts.push(symbolBoard(app));
-  if (cfg.layout === 'captions') parts.push(quickRow(app));
-  if (S.showKeyboard) parts.push(compose(app));
-  if (cfg.layout === 'type') parts.push(quickRow(app));
-  if (cfg.layout !== 'symbols' || S.showKeyboard) parts.push(phraseList(app));
-  parts.push(tools(app));
-  if (S.showKeypad) parts.push(keypad());
+  if (S.tray) parts.push(tray(app));
+  if (layout === 'type' || layout === 'captions' || S.keyboard) parts.push(`<div class="chips" id="t-chips" data-scan-group></div>`);
+  if (S.keyboard) parts.push(composer(app));
+  parts.push(tools(app, layout));
   return parts.join('');
 }
 
-function compose(app) {
+function composer(app) {
   const { t } = app;
-  return `<div class="compose" data-scan-group>
-    <label class="sr-only" for="talk-text">${esc(t('typeHere'))}</label>
-    <textarea id="talk-text" data-scan data-input="talk-compose" rows="2" placeholder="${esc(t('typeHere'))}" autocomplete="off" autocapitalize="sentences" spellcheck="true">${esc(S.compose)}</textarea>
-    <div class="suggest" id="talk-suggest" aria-label="Suggestions"></div>
-    <div class="row nowrap">
-      <button class="btn btn-accent speak-btn" id="talk-speak" data-scan data-action="talk-speak">${icon('volume')} ${esc(t('speak'))}</button>
-      <button class="icon-btn" data-scan data-action="talk-clear" aria-label="${esc(t('clear'))}">${icon('x')}</button>
-    </div>
+  return `<div class="composer" data-scan-group>
+    <textarea id="t-text" data-scan data-input="t-compose" rows="1" aria-label="${esc(t('typeHere'))}" placeholder="${esc(t('typeHere'))}" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" maxlength="600">${esc(S.compose)}</textarea>
+    <button class="speak" id="t-speak" data-scan data-action="t-speak" data-mode="idle"></button>
   </div>`;
 }
 
-function quickRow(app) {
-  const lang = app.state.settings.lang;
-  return `<div class="quick" data-scan-group>${corePhrases().map((p) => `
-    <button class="btn ${p.id === 'g4' ? 'btn-accent' : p.id === 'g5' ? 'btn-card' : ''}" data-scan data-action="talk-phrase" data-id="${p.id}" title="${esc(pick(p.text, lang))}">
-      <span aria-hidden="true">${p.icon}</span> ${esc(shortLabel(p, lang))}</button>`).join('')}</div>`;
-}
-
-const SHORT = {
-  g2: { en: 'Slower', hi: 'धीरे' }, g3: { en: 'Repeat', hi: 'फिर से' }, g6: { en: 'Wait', hi: 'रुकिए' },
-  g9: { en: "Don't understand", hi: 'समझ नहीं आया' }, g7: { en: 'Thank you', hi: 'धन्यवाद' },
-};
-function shortLabel(p, lang) {
-  const full = pick(p.text, lang);
-  if (lang === 'en' || lang === 'hi') return SHORT[p.id]?.[lang] || full.replace(/[.।]$/, '');
-  return full.length > 22 ? full.slice(0, 20) + '…' : full.replace(/[.।]$/, '');
-}
-
-function scenarioPills(app) {
-  const lang = app.state.settings.lang;
-  return `<div class="scroll-x" role="tablist" data-scan-group>${scenarios(app.state.custom).map((s) => `
-    <button class="pill" role="tab" data-scan data-action="talk-scenario" data-id="${s.id}" aria-selected="${S.scenario === s.id}"><span class="emoji">${s.icon}</span>${esc(pick(s.label, lang))}</button>`).join('')}</div>`;
-}
-
-function phraseList(app) {
-  const lang = app.state.settings.lang;
-  const sc = getScenario(S.scenario, app.state.custom) || scenarios(app.state.custom)[0];
-  const list = sc.phrases.filter((p) => !(sc.id === 'general' && p.core && p.id !== 'g1'));
-  return `${scenarioPills(app)}
-    <div class="phrase-list" data-scan-group>${list.map((p) => `
-      <div class="row nowrap">
-        <button class="phrase grow" data-scan data-action="talk-phrase" data-id="${p.id}"><span class="emoji">${p.icon}</span><span class="txt">${esc(pick(p.text, lang))}</span></button>
-        ${S.showKeyboard ? `<button class="icon-btn" data-action="talk-phrase-edit" data-id="${p.id}" aria-label="Edit before speaking">${icon('edit')}</button>` : ''}
-      </div>`).join('')}</div>`;
-}
-
-function symbolBoard(app) {
-  const { cfg } = app;
-  const lang = app.state.settings.lang;
-  const core = corePhrases().filter((p) => p.id !== 'g8');
-  const sc = getScenario(S.scenario, app.state.custom);
-  const extra = sc && sc.id !== 'general' ? sc.phrases : [];
-  const tiles = [...core, ...extra].slice(0, Number.isFinite(cfg.maxChoices) ? cfg.maxChoices : 99);
-  return `${scenarioPills(app)}
-    <div class="tiles" style="--cols:${cfg.columns}" data-scan-group>${tiles.map((p) => `
-      <button class="tile ${p.id === 'g4' ? 'yes' : p.id === 'g5' ? 'core' : ''}" data-scan data-action="talk-phrase" data-id="${p.id}">
-        <span class="emoji" aria-hidden="true">${p.icon}</span><span>${esc(shortLabel(p, lang))}</span></button>`).join('')}</div>`;
-}
-
-function guided(app) {
-  const { t, cfg } = app;
-  const lang = app.state.settings.lang;
-  const steps = [t('guidedStep1'), t('guidedStep2'), t('guidedStep3')];
-  let tiles;
-  if (S.guidedStep === 0) tiles = [findPhrase('g1')];
-  else if (S.guidedStep === 1) {
-    const sc = getScenario(S.scenario, app.state.custom);
-    tiles = [findPhrase('g4'), findPhrase('g5'), findPhrase('g3'), findPhrase('g2'), ...(sc && sc.id !== 'general' ? sc.phrases : [findPhrase('g6'), findPhrase('g9')])].slice(0, cfg.maxChoices);
-  } else tiles = [findPhrase('g7')];
-  return `<div class="card stack">
-      <div class="steps" aria-hidden="true">${steps.map((_, i) => `<i class="${i <= S.guidedStep ? 'on' : ''}"></i>`).join('')}</div>
-      <div class="step-head"><span class="step-num">${S.guidedStep + 1}</span><h2>${esc(steps[S.guidedStep])}</h2></div>
-    </div>
-    ${S.guidedStep === 1 ? scenarioPills(app) : ''}
-    <div class="tiles" style="--cols:${S.guidedStep === 1 ? cfg.columns : 1}" data-scan-group>${tiles.map((p) => `
-      <button class="tile ${p.id === 'g4' ? 'yes' : p.id === 'g5' ? 'core' : ''}" data-scan data-action="talk-phrase" data-id="${p.id}">
-        <span class="emoji" aria-hidden="true">${p.icon}</span><span>${esc(S.guidedStep === 1 ? shortLabel(p, lang) : pick(p.text, lang))}</span></button>`).join('')}</div>
-    <div class="row nowrap" data-scan-group>
-      ${S.guidedStep > 0 ? `<button class="btn grow" data-scan data-action="talk-guided" data-dir="-1">${icon('back')} ${esc(t('back'))}</button>` : ''}
-      ${S.guidedStep < 2 ? `<button class="btn btn-card grow" data-scan data-action="talk-guided" data-dir="1">${esc(t('next'))} ${icon('arrow')}</button>`
-        : `<button class="btn btn-danger grow" data-scan data-action="talk-end">${icon('phoneOff')} ${esc(t('endCall'))}</button>`}
-    </div>`;
-}
-
-function tools(app) {
-  const { t, cfg } = app;
-  return `<div class="row" data-scan-group>
-    <button class="btn grow" data-scan data-action="talk-intro">${icon('user')} ${esc(t('introduce'))}</button>
-    <button class="btn grow ${S.showKeypad ? 'on' : ''}" data-scan data-action="talk-keypad">${icon('hash')} ${esc(t('keypad'))}</button>
-    ${cfg.layout !== 'type' ? `<button class="btn grow ${S.showKeyboard ? 'on' : ''}" data-scan data-action="talk-keyboard">${icon(S.showKeyboard ? 'grid' : 'keyboard')} ${esc(S.showKeyboard && cfg.layout === 'symbols' ? t('symbols') : t('keyboard'))}</button>` : ''}
-  </div>`;
-}
-
-function keypad() {
-  return `<div class="keypad" data-scan-group>${['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#']
-    .map((d) => `<button data-scan data-action="talk-dtmf" data-d="${d}" aria-label="Key ${d}">${d}</button>`).join('')}</div>`;
-}
-
-// ------------------------------------------------------------------ targeted updates
-function paintCaptions(app) {
-  const el = $('#talk-caps');
-  if (!el) return;
+function tools(app, layout) {
   const { t } = app;
-  const rows = S.transcript.entries.map((e) => `<div class="bubble ${e.who}">${esc(e.text)}</div>`);
-  if (S.interim) rows.push(`<div class="bubble them interim">${esc(S.interim)}</div>`);
-  if (!rows.length) {
-    const note = S.captionNote || (S.captionsOn ? t('captionsEmpty') : t('captionsOff'));
-    rows.push(`<div class="cap-empty">${icon(S.captionsOn ? 'mic' : 'micOff')}<p>${esc(note)}</p>${S.captionAction === 'download' ? `<button class="btn btn-accent" data-action="talk-download-model">${icon('download')} ${esc(t('downloadModel', { size: S.captionSize || '40 MB' }))}</button>` : ''}</div>`);
-  } else if (S.captionNote) {
-    rows.push(`<div class="bubble system">${esc(S.captionNote)}</div>`);
+  const b = (id, ic, text, on) => `<button data-scan data-action="t-tool" data-id="${id}" ${on === undefined ? '' : `aria-pressed="${on}"`}>${icon(ic)}<span>${esc(text)}</span></button>`;
+  const items = [];
+  if (layout === 'symbols') items.push(b('pictures', 'picture', t('symbols'), S.tray === 'pictures'), b('keyboard', 'keyboard', t('keyboard'), S.keyboard));
+  else if (layout === 'guided') items.push(b('guide', 'number', t('stepsTab'), S.tray === 'guide'), b('keyboard', 'keyboard', t('keyboard'), S.keyboard));
+  else {
+    if (layout === 'captions') items.push(b('keyboard', 'keyboard', t('keyboard'), S.keyboard));
+    items.push(b('phrases', 'book', t('navPhrases'), S.tray === 'phrases'), b('pictures', 'picture', t('symbols'), S.tray === 'pictures'));
   }
-  el.innerHTML = rows.join('');
-  el.scrollTop = el.scrollHeight;
+  items.push(b('keys', 'hash', t('keypad'), S.tray === 'keys'), b('again', 'again', t('again')));
+  return `<div class="tools" data-scan-group>${items.join('')}</div>`;
 }
 
-function paintStatus(app) {
-  const el = $('#talk-status');
+function tray(app) {
+  if (S.tray === 'keys') return `<div class="tray bare">${keypad(app)}</div>`;
+  if (S.tray === 'guide') return `<div class="tray guide">${guide(app)}</div>`;
+  const lang = app.state.settings.lang;
+  const topics = app.topics();
+  const topic = topics.find((x) => x.id === S.topic) || topics[0];
+  const pills = `<div class="chips" role="tablist" data-scan-group>${topics.map((x) => `<button class="chip" role="tab" data-scan data-action="t-topic" data-id="${x.id}" aria-selected="${x.id === topic.id}">${icon(TOPIC_ICON[x.id] || 'star')}${esc(pick(x.label, lang))}</button>`).join('')}</div>`;
+  if (S.tray === 'pictures') {
+    // Yes and No always come first, wherever the person is.
+    const yesNo = [findPhrase('g4'), findPhrase('g5')];
+    const rest = [...topic.phrases, ...(topic.id === 'general' ? [] : corePhrases())].filter((p) => !yesNo.includes(p));
+    const list = [...yesNo, ...rest];
+    return `<div class="tray">${pills}<div class="scroll">${tiles(app, list, app.cfg.columns)}</div></div>`;
+  }
+  return `<div class="tray">${pills}<div class="scroll" data-scan-group>${topic.phrases.map((p) => `<div class="say-row">
+      <button class="say" data-scan data-action="t-phrase" data-id="${p.id}"><span class="ic">${icon(PHRASE_ICON[p.id] || 'star')}</span><span>${esc(pick(p.text, lang))}</span></button>
+      <button class="round" data-action="t-phrase-edit" data-id="${p.id}" aria-label="${esc(app.t('editFirst'))}">${icon('edit')}</button></div>`).join('')}</div></div>`;
+}
+
+function tiles(app, list, cols) {
+  const lang = app.state.settings.lang;
+  return `<div class="tiles" style="--cols:${cols}" data-scan-group>${list.map((p) => `<button class="tile ${p.id === 'g4' ? 'yes' : p.id === 'g5' ? 'no' : ''}" data-scan data-action="t-phrase" data-id="${p.id}">
+    <span class="pic" aria-hidden="true">${p.icon}</span><span>${esc(label(p, lang))}</span></button>`).join('')}</div>`;
+}
+
+function keypad(app) {
+  return `<div class="pad" data-scan-group>${['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#']
+    .map((d) => `<button data-scan data-action="t-key" data-d="${d}" aria-label="${esc(app.t('keyLabel', { d }))}">${d}</button>`).join('')}</div>`;
+}
+
+function guide(app) {
+  const { t, cfg } = app;
+  const names = [t('guidedStep1'), t('guidedStep2'), t('guidedStep3')];
+  const topic = app.topics().find((x) => x.id === S.topic);
+  const p = (id) => findPhrase(id);
+  const sets = [[p('g1')], [p('g4'), p('g5'), p('g3'), ...(topic && topic.id !== 'general' ? topic.phrases : [p('g2'), p('g9'), p('g6')])].slice(0, cfg.maxChoices), [p('g7')]];
+  return `<div class="guide-head"><b>${S.step + 1}</b><h3 class="grow">${esc(names[S.step])}</h3><span class="steps" aria-hidden="true">${names.map((_, i) => `<i class="${i <= S.step ? 'on' : ''}"></i>`).join('')}</span></div>
+    <div class="scroll">${tiles(app, sets[S.step], S.step === 1 ? cfg.columns : 1)}</div>
+      <div class="row" data-scan-group>
+        ${S.step > 0 ? `<button class="btn grow" data-scan data-action="t-step" data-dir="-1">${icon('back')}${esc(t('back'))}</button>` : ''}
+        ${S.step < 2 ? `<button class="btn card grow" data-scan data-action="t-step" data-dir="1">${esc(t('next'))}${icon('next')}</button>` : `<button class="btn danger grow" data-scan data-action="t-end">${icon('phoneOff')}${esc(t('endCall'))}</button>`}
+      </div>`;
+}
+
+// ================================================================ targeted updates
+function paintCaptions(app, { force = false } = {}) {
+  const el = $('#t-caps');
+  if (!el) return;
+  const list = S.transcript.entries;
+  const stick = force || el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+  const lastThem = S.interim ? -1 : list.findLastIndex((e) => e.who === 'them');
+  const line = (e, i) => {
+    if (e.who === 'them') return `<p class="said them ${i === lastThem ? 'now' : ''} ${isIndic(e.text) ? 'indic' : ''}">${esc(e.text)}</p>`;
+    if (e.who === 'system') return `<p class="said note">${esc(e.text)}</p>`;
+    const auto = e.source === 'filler' || e.source === 'opening';
+    return `<button class="said me ${auto ? 'auto' : ''}" data-action="t-resay" data-i="${i}" aria-label="${esc(app.t('sayAgainLabel', { text: e.text }))}">${esc(e.text)}</button>`;
+  };
+  let html = list.map(line).join('');
+  if (S.interim) html += `<p class="said them now live ${isIndic(S.interim) ? 'indic' : ''}">${esc(S.interim)}</p>`;
+  if (!html || (S.note && !list.length)) {
+    html = `<div class="empty">${icon(S.captionsOn && !S.note ? 'captions' : 'captionsOff')}<p>${esc(S.note || (S.captionsOn ? app.t('captionsEmpty') : app.t('captionsOff')))}</p>
+      ${S.noteAction === 'download' ? `<button class="btn lime" data-action="t-download">${icon('download')}${esc(app.t('downloadModel', { size: S.modelSize || '40 MB' }))}</button>` : ''}</div>${html}`;
+  } else if (S.note) html += `<p class="said note">${esc(S.note)}</p>`;
+  el.innerHTML = html;
+  if (stick) el.scrollTop = el.scrollHeight;
+  $('#t-newest').hidden = stick;
+}
+
+function paintTurn(app) {
+  const root = $('#talk');
+  const h = $('#t-turn');
+  if (!root || !h) return;
+  const { t } = app;
+  const now = Date.now();
+  const st = S.turn.state;
+  const phase = S.demoTurn || (S.current ? 'speaking' : st.phase === 'speaking' ? 'idle' : st.phase);
+  const hears = S.captionsOn && S.listening;
+  let head = hears ? t('listening') : t('readyTitle');
+  let sub = hears ? t('subListening') : t('subReady');
+  let hold = 0;
+  if (phase === 'theirs') { head = t('theirs'); sub = t('subTheirs'); }
+  if (phase === 'speaking') { head = t('speaking'); sub = S.spokenText.length > 64 ? `${S.spokenText.slice(0, 62)}…` : S.spokenText; }
+  if (phase === 'yours') {
+    head = t('yourTurn');
+    sub = S.held ? t('subHeld') : t('subYours');
+    const left = S.turn.options.holdAfterMs - (now - (st.yourTurnSince ?? now));
+    if (holdOn(app) && S.compose.trim() && !S.held && left > 0) {
+      hold = 1 - left / S.turn.options.holdAfterMs;
+      sub = t('subHoldIn', { n: Math.ceil(left / 1000) });
+    }
+  }
+  root.dataset.turn = phase;
+  root.style.setProperty('--hold', hold.toFixed(3));
+  // Only touch the text when it changes, so screen readers announce each turn once.
+  if (h.textContent !== head) h.textContent = head;
+  const p = $('#t-sub');
+  if (p.textContent !== sub) p.textContent = sub;
+  const btn = $('#t-speak');
+  if (btn) {
+    const mode = S.current && !S.current.filler ? 'stop' : S.compose.trim() ? 'go' : 'idle';
+    if (btn.dataset.mode !== mode || !btn.innerHTML) {
+      btn.dataset.mode = mode;
+      btn.innerHTML = mode === 'stop' ? `${icon('stop')}${esc(t('stop'))}` : `${icon('volume')}${esc(t('speak'))}`;
+    }
+  }
+}
+
+function paintChips(app) {
+  const el = $('#t-chips');
+  if (!el) return;
+  const lang = app.state.settings.lang;
+  if (S.compose.trim() && app.cfg.prediction) {
+    const whole = variant(app.state.settings, 'suggestions') === 'phrases';
+    const { words, phrases } = app.predictor.suggest(S.compose, 5);
+    const html = [...(whole ? phrases.slice(0, 2) : []).map((p) => `<button class="chip whole" data-action="t-suggest" data-phrase="${esc(p)}">${esc(p.length > 40 ? `${p.slice(0, 38)}…` : p)}</button>`),
+      ...words.map((w) => `<button class="chip line" data-action="t-suggest" data-word="${esc(w)}">${esc(w)}</button>`)].join('');
+    if (html) { el.innerHTML = html; el.scrollLeft = 0; return; }
+  }
+  // The calm layout shows only what fits without swiping; the rest are one tap away in Phrases.
+  const order = app.cfg.calm ? ['g4', 'g5', 'g10', 'g3', ...(app.cfg.fontScale > 1.2 ? [] : ['g6'])] : ['g4', 'g5', 'g10', 'g3', 'g2', 'g9', 'g6', 'g11', 'g7'];
+  el.innerHTML = order.map((id) => findPhrase(id)).map((p) => `<button class="chip ${p.id === 'g4' ? 'yes' : p.id === 'g5' ? 'no' : ''}" data-scan data-action="t-phrase" data-id="${p.id}" title="${esc(pick(p.text, lang))}">${icon(PHRASE_ICON[p.id])}${esc(label(p, lang))}</button>`).join('');
+}
+
+function paintAlerts(app) {
+  const el = $('#t-alerts');
   if (!el) return;
   const { t } = app;
-  const phase = S.speaking ? 'speaking' : S.turn.state.phase;
-  const label = { theirs: t('theirs'), yours: t('yourTurn'), speaking: t('speaking') }[phase]
-    || (S.phase === 'precall' ? t('precallTitle') : S.captionsOn && S.captionState === 'listening' ? t('listening') : S.captionsOn ? t('idle') : t('paused'));
-  el.dataset.turn = phase;
-  el.textContent = label;
-  const btn = $('#talk-speak');
-  if (btn) btn.innerHTML = S.speaking ? `${icon('stop')} Stop` : `${icon('volume')} ${esc(t('speak'))}`;
-}
-
-function paintSuggest(app) {
-  const el = $('#talk-suggest');
-  if (!el) return;
-  if (!app.cfg.prediction) { el.innerHTML = ''; return; }
-  const style = variant(app.state.settings, 'suggestions');
-  const { words, phrases } = app.predictor.suggest(S.compose, 4);
-  const ph = style === 'phrases' ? phrases.slice(0, 2) : [];
-  el.innerHTML = [
-    ...ph.map((p) => `<button class="pill phrase" data-action="talk-suggest" data-phrase="${esc(p)}">${esc(p.length > 48 ? p.slice(0, 46) + '…' : p)}</button>`),
-    ...words.map((w) => `<button class="pill" data-action="talk-suggest" data-word="${esc(w)}">${esc(w)}</button>`),
-  ].join('');
-}
-
-function paintIvr(app) {
-  const el = $('#talk-ivr');
-  if (!el) return;
-  if (!S.menu.length) { el.innerHTML = ''; return; }
-  el.innerHTML = `<div class="ivr" data-scan-group><strong>${esc(app.t('ivrTitle'))}</strong>
-    <div class="ivr-keys">${S.menu.map((o) => `<button class="ivr-key" data-scan data-action="talk-dtmf" data-d="${esc(o.digit)}"><b>${esc(o.digit)}</b><span>${esc(o.label)}</span></button>`).join('')}</div></div>`;
+  el.innerHTML = `${S.guard ? `<div class="guard" role="alert" data-scan-group><div class="row">${icon('alert')}<strong class="grow">${esc(t('guardTitle'))}</strong><button class="x" data-scan data-action="t-guard-x" aria-label="${esc(t('close'))}">${icon('x')}</button></div>
+      <p>${esc(t('guardBody'))}</p><button class="btn black" data-scan data-action="t-phrase" data-id="b5">${icon('lock')}${esc(t('guardSay'))}</button></div>` : ''}
+    ${S.menu.length ? `<div class="ivr"><div class="row spread"><span>${esc(t('ivrTitle'))}</span><button class="x" data-action="t-menu-x" aria-label="${esc(t('close'))}">${icon('x')}</button></div>
+      <div class="keys" data-scan-group>${S.menu.map((o) => `<button class="key" data-scan data-action="t-key" data-d="${esc(o.digit)}"><b>${esc(o.digit)}</b><span>${esc(o.label)}</span></button>`).join('')}</div></div>` : ''}`.trim();
 }
 
 function paintTimer() {
-  const el = $('#talk-timer');
+  const el = $('#t-timer');
   if (!el) return;
-  const from = S.liveAt || S.startedAt;
-  const s = Math.floor((Date.now() - from) / 1000);
-  el.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}${S.liveAt ? '' : ' · ' + (S.mode === 'call' ? 'not connected' : '')}`;
+  const s = Math.max(0, Math.floor((Date.now() - (S.liveAt || Date.now())) / 1000));
+  el.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-function repaintInput(app) {
-  const el = $('#talk-input');
-  if (el) el.innerHTML = inputPanel(app);
+function repaintDock(app) {
+  const el = $('#t-dock');
+  if (!el) return;
+  const chips = [...el.querySelectorAll('.tray .chips')].map((c) => c.scrollLeft)[0] || 0;
+  el.innerHTML = dock(app);
+  const c = el.querySelector('.tray .chips');
+  if (c) c.scrollLeft = chips;
   bindCompose(app);
-  paintSuggest(app);
-  paintStatus(app);
+  paintChips(app);
+  paintTurn(app);
+  paintCaptions(app, { force: true });
   app.scanner.refresh();
 }
 
-// ------------------------------------------------------------------ lifecycle
+// ================================================================ lifecycle
 export function mount(app) {
-  paintCaptions(app);
-  paintStatus(app);
-  paintSuggest(app);
-  paintIvr(app);
-  paintTimer();
+  if (S.phase !== 'live') return;
   bindCompose(app);
-  if (S.timers.length) return;
-  S.timers.push(setInterval(() => tick(app), 250));
-  S.timers.push(setInterval(paintTimer, 1000));
-  if (S.phase === 'live') goLive(app, { opening: false });
+  paintCaptions(app, { force: true });
+  paintAlerts(app);
+  paintChips(app);
+  paintTimer();
+  if (!S.logged) goLive(app);
+  paintTurn(app);
+  // When a warning, a menu or the keyboard takes space, the newest words stay in view.
+  new ResizeObserver(() => { const c = $('#t-caps'); if (c && $('#t-newest').hidden) c.scrollTop = c.scrollHeight; }).observe($('#t-caps'));
+  $('#t-caps').addEventListener('scroll', (e) => {
+    const c = e.currentTarget;
+    if (c.scrollHeight - c.scrollTop - c.clientHeight < 60) $('#t-newest').hidden = true;
+  }, { passive: true });
+  // Any touch in the dock counts as working on a reply, so picture users get the "please wait" message too.
+  $('#t-dock').addEventListener('pointerdown', () => S?.turn.composeActivity(Date.now()));
+  if (!S.timers.length) {
+    S.timers.push(setInterval(() => tick(app), 250), setInterval(paintTimer, 1000));
+  }
 }
 
 export function unmount(app) {
   if (!S) return;
   S.timers.forEach(clearInterval);
+  S.epoch++;
   S.asr.stop();
   app.out.stop();
+  keepAwake(false);
   S = null;
 }
 
 function bindCompose(app) {
-  const ta = $('#talk-text');
-  if (!ta || ta.dataset.bound) return;
-  ta.dataset.bound = '1';
+  const ta = $('#t-text');
+  if (!ta) return;
+  grow(ta);
   ta.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && !app.scanner.enabled) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !app.scanner.enabled) {
       e.preventDefault();
-      speakCompose(app);
+      if (!S.current || S.current.filler) speakCompose(app);
     }
   });
 }
 
-function goLive(app, { opening = true } = {}) {
-  S.phase = 'live';
+// field-sizing does this natively where supported; older WebViews need the measurement
+function grow(ta) {
+  if (CSS.supports?.('field-sizing', 'content')) return;
+  ta.style.height = 'auto';
+  ta.style.height = `${Math.min(ta.scrollHeight, window.innerHeight * 0.3)}px`;
+}
+
+function goLive(app) {
+  S.logged = true;
   S.liveAt = S.liveAt || Date.now();
+  keepAwake(true);
   app.log({ type: 'session_start', session: S.id, mode: S.mode, profiles: app.state.settings.profiles.join(',') });
-  if (opening && app.state.settings.autoOpening) introduce(app);
+  if (app.demo) return;
+  if (onThisPhone(app)) { S.captionsOn = false; syncMic(); S.note = app.t('thisPhoneCaptions'); paintCaptions(app); }
   if (S.captionsOn) startCaptions(app);
+  if (S.speakOpening && app.state.settings.autoOpening) introduce(app);
 }
 
 async function startCaptions(app) {
   if (app.demo) return;
+  const mine = S;
   const st = await S.asr.available(app.lang.bcp47);
-  if (!S) return;
+  if (S !== mine || !S.captionsOn) return;
   if (!st.ok) {
-    S.captionState = 'off';
-    S.captionNote = `${app.t('noCaptions')} ${st.reason}`;
-    S.captionAction = st.action || null;
-    S.captionSize = st.size;
+    Object.assign(S, { listening: false, note: st.reason, noteAction: st.action || null, modelSize: st.size });
     paintCaptions(app);
-    paintStatus(app);
+    paintTurn(app);
     return;
   }
-  S.captionNote = '';
-  S.captionAction = null;
+  S.note = '';
+  S.noteAction = null;
   S.asr.start(app.lang.bcp47, (text, isFinal) => onCaption(app, text, isFinal), (state, detail) => {
-    if (!S) return;
-    S.captionState = state;
-    if (state === 'error' && detail) { S.captionNote = String(detail); paintCaptions(app); }
-    paintStatus(app);
+    if (S !== mine) return;
+    S.listening = state === 'listening' || (state !== 'stopped' && S.listening);
+    if (state === 'error' && detail) { S.note = String(detail); S.listening = false; }
+    else if (state === 'listening') S.note = '';
+    paintCaptions(app);
+    paintTurn(app);
   });
-  S.captionState = 'listening';
-  paintCaptions(app);
-  paintStatus(app);
 }
 
-function onCaption(app, text, isFinal) {
+export function onCaption(app, text, isFinal) {
   if (!S) return;
   const now = Date.now();
-  if (!S.turn.shouldCaption(now)) return; // echo guard: never caption our own voice
+  if (S.current || !S.turn.shouldCaption(now)) return; // echo guard: never caption our own voice
   const clean = String(text || '').trim();
   if (!clean) return;
-  const before = S.turn.state.phase;
+  S.listening = true;
+  S.held = false;
   S.turn.theirSpeech(now);
-  if (isFinal) {
-    S.interim = '';
-    S.transcript = addEntry(S.transcript, { who: 'them', text: clean, at: now });
-    app.log({ type: 'caption', session: S.id, chars: clean.length });
-    const opts = parseIvr(clean);
-    if (opts.length) {
-      const had = S.menu.length;
-      S.menu = mergeMenu(S.menu, opts);
-      paintIvr(app);
-      if (!had && app.cfg.vibrate) vibrate(120);
-    }
-  } else {
-    S.interim = clean;
-  }
-  if (before !== 'theirs') hideBanner();
+  if (isFinal) commitCaption(app, clean, now);
+  else S.interim = clean;
+  $('#talk')?.classList.remove('alerting');
   paintCaptions(app);
-  paintStatus(app);
+  paintTurn(app);
 }
 
+function commitCaption(app, text, now) {
+  S.interim = '';
+  S.transcript = addEntry(S.transcript, { who: 'them', text, at: now });
+  const live = $('#t-live');
+  if (live) live.textContent = text;
+  app.log({ type: 'caption', session: S.id, chars: text.length });
+  const opts = parseIvr(text);
+  if (opts.length) {
+    if (!S.menu.length && app.cfg.vibrate) vibrate(120);
+    S.menu = mergeMenu(S.menu, opts);
+    S.menuAge = 0;
+  } else if (S.menu.length && ++S.menuAge >= 2) S.menu = []; // a person is talking now; get the menu out of the way
+  if (S.topic !== 'delivery' && asksForSecret(text)) {
+    S.guard = true;
+    if (app.cfg.vibrate) vibrate(400);
+  }
+  paintAlerts(app);
+}
+
+const holdOn = (app) => app.state.settings.holdFiller && variant(app.state.settings, 'holdFiller') === 'on';
+
 function tick(app) {
-  if (!S || S.phase !== 'live') return;
+  if (!S || S.phase !== 'live' || S.demoTurn) return;
   const now = Date.now();
-  const composing = S.compose.trim().length > 0 && now - S.lastKeyAt < 4000;
-  for (const a of S.turn.tick(now, { composing })) {
+  const composing = S.compose.trim().length > 0;
+  for (const a of S.turn.tick(now, { composing, blindSince: S.captionsOn && S.listening ? null : S.composeStart })) {
     if (a.type === 'yourTurn') {
-      if (S.interim) {
-        S.transcript = addEntry(S.transcript, { who: 'them', text: S.interim, at: now });
-        S.interim = '';
-        paintCaptions(app);
+      if (S.interim) { commitCaption(app, S.interim, now); paintCaptions(app); }
+      if (app.cfg.visualAlerts) {
+        const r = $('#talk');
+        r.classList.remove('alerting');
+        void r.offsetWidth;
+        r.classList.add('alerting');
+        setTimeout(() => r.classList.remove('alerting'), 1800);
       }
-      if (app.cfg.visualAlerts) showBanner();
       if (app.cfg.vibrate) vibrate(250);
     }
-    if (a.type === 'holdFiller' && app.state.settings.holdFiller && variant(app.state.settings, 'holdFiller') === 'on') {
+    if (a.type === 'holdFiller' && holdOn(app)) {
+      S.held = true;
       speak(app, fillerPhrase(app.state.settings.lang), { source: 'filler', filler: true });
     }
   }
-  paintStatus(app);
+  paintTurn(app);
 }
 
-let bannerTimer;
-function showBanner() {
-  const b = $('#talk-yourturn');
-  if (!b) return;
-  b.hidden = false;
-  document.body.classList.remove('flash');
-  void document.body.offsetWidth;
-  document.body.classList.add('flash');
-  clearTimeout(bannerTimer);
-  bannerTimer = setTimeout(hideBanner, 4000);
-}
-function hideBanner() {
-  const b = $('#talk-yourturn');
-  if (b) b.hidden = true;
-  document.body.classList.remove('flash');
-}
-
-// ------------------------------------------------------------------ speaking
-async function speak(app, text, { source = 'typed', keystrokes, composeMs, filler = false } = {}) {
+// ================================================================ speaking
+/**
+ * Say something. Replies queue behind each other so a second tap never cuts off the first;
+ * a real reply does interrupt an automatic "please wait".
+ */
+function speak(app, text, { source = 'typed', keystrokes, composeMs, filler = false } = {}) {
   const clean = prepareSpeech(text);
-  if (!clean || !S) return false;
-  const s = app.state.settings;
-  if (S.phase === 'precall' && !filler) goLive(app, { opening: false });
-  hideBanner();
+  if (!clean || !S) return;
+  const isAuto = filler && source === 'filler';
+  if (isAuto && S.current) return;
+  if (S.current?.source === 'filler' && !filler) app.out.stop();
   S.transcript = addEntry(S.transcript, { who: 'me', text: clean, at: Date.now(), source });
-  paintCaptions(app);
-  const onNoVoice = () => {
-    if (S && !S.warnedVoice) { S.warnedVoice = true; app.toast(app.t('noVoice')); }
-  };
-  S.speaking = true;
-  let latency = null;
-  let started = false;
-  paintStatus(app);
-  const markStart = () => {
-    if (started || !S) return;
-    started = true;
-    latency = S.turn.speakingStart(Date.now(), { filler });
-    paintStatus(app);
-  };
-  const ok = await app.out.speak(clean, { lang: app.lang.bcp47, voice: s.voiceURI, rate: s.rate, pitch: s.pitch, volume: s.volume, onstart: markStart, onNoVoice });
-  if (!S) return ok;
-  markStart();
-  S.turn.speakingEnd(Date.now());
-  S.speaking = false;
-  paintStatus(app);
-  app.log({ type: 'utterance', session: S.id, source, chars: clean.length, words: countWords(clean), keystrokes, composeMs, latencyMs: filler ? undefined : latency });
-  if (source === 'typed' || source === 'suggestion') app.learn(clean);
-  return ok;
+  S.held = isAuto;
+  $('#talk')?.classList.remove('alerting');
+  paintCaptions(app, { force: true });
+  const mine = S;
+  const epoch = S.epoch;
+  S.queue = S.queue.then(async () => {
+    if (S !== mine || S.epoch !== epoch) return;
+    const s = app.state.settings;
+    S.current = { source, filler };
+    S.spokenText = clean;
+    let latency = null;
+    let started = false;
+    const onstart = () => {
+      if (started || S !== mine) return;
+      started = true;
+      latency = S.turn.speakingStart(Date.now(), { filler });
+    };
+    paintTurn(app);
+    if (app.demo) { onstart(); } else {
+      await app.out.speak(speakable(clean), {
+        lang: app.lang.bcp47, voice: s.voiceURI, rate: s.rate, pitch: s.pitch, volume: s.volume, onstart,
+        onNoVoice: () => { if (S === mine && !S.warned) { S.warned = true; app.toast(app.t('noVoice')); } },
+      });
+    }
+    if (S !== mine) return;
+    onstart();
+    S.turn.speakingEnd(Date.now());
+    S.current = null;
+    paintTurn(app);
+    app.log({ type: 'utterance', session: S.id, source, chars: clean.length, words: countWords(clean), keystrokes, composeMs, latencyMs: filler ? undefined : latency });
+    if (source === 'typed' || source === 'suggestion') app.learn(clean);
+  });
 }
 
 function speakCompose(app) {
-  if (S.speaking) { app.out.stop(); return; }
-  const text = S.compose;
-  if (!text.trim()) return;
-  const composeMs = S.composeStart ? Date.now() - S.composeStart : undefined;
-  speak(app, text, { source: S.usedSuggestion ? 'suggestion' : 'typed', keystrokes: S.keystrokes + 1, composeMs });
-  S.compose = '';
-  S.keystrokes = 0;
-  S.composeStart = null;
-  S.usedSuggestion = false;
-  const ta = $('#talk-text');
-  if (ta) { ta.value = ''; ta.focus(); }
-  paintSuggest(app);
+  if (!S.compose.trim()) { $('#t-text')?.focus(); return; }
+  speak(app, S.compose, { source: S.usedSuggestion ? 'suggestion' : 'typed', keystrokes: S.keystrokes + 1, composeMs: S.composeStart ? Date.now() - S.composeStart : undefined });
+  setCompose(app, '', { reset: true });
+}
+
+function setCompose(app, text, { reset = false } = {}) {
+  S.compose = text;
+  if (reset) Object.assign(S, { keystrokes: 0, composeStart: null, usedSuggestion: false });
+  const ta = $('#t-text');
+  if (ta) {
+    ta.value = text;
+    ta.focus();
+    ta.setSelectionRange(text.length, text.length);
+    grow(ta);
+  }
+  paintChips(app);
+  paintTurn(app);
 }
 
 function introduce(app) {
   const s = app.state.settings;
-  const kind = app.cfg.opening;
-  const short = variant(s, 'opening') === 'short';
-  const text = short ? openingScript(s.lang, s.name, kind).split(/(?<=[.।])\s+/)[0] + ' ' + pick(findPhrase('g2').text, s.lang) : openingScript(s.lang, s.name, kind);
+  if (S.mode === 'face') return speak(app, pick(findPhrase('g1').text, s.lang), { source: 'opening', filler: true });
+  const full = openingScript(s.lang, s.name, app.cfg.opening);
+  const text = variant(s, 'opening') === 'short' ? `${full.split(/(?<=[.।])\s+/)[0]} ${pick(findPhrase('g2').text, s.lang)}` : full;
   speak(app, text, { source: 'opening', filler: true });
 }
 
-// ------------------------------------------------------------------ end of call
-export function requestEnd(app) {
-  if (!S) return app.go('home');
-  if (app.cfg.confirmEnd) {
-    app.sheet(`<h2>${esc(app.t('endConfirm'))}</h2><div class="grid2" data-scan-group>
-      <button class="btn btn-xl" data-scan data-action="sheet-close">${esc(app.t('cancel'))}</button>
-      <button class="btn btn-danger btn-xl" data-scan data-action="talk-end-confirmed">${icon('phoneOff')} ${esc(app.t('endYes'))}</button></div>`);
-  } else outcomeSheet(app);
+function syncMic() {
+  const b = $('#t-mic');
+  if (!b) return;
+  b.classList.toggle('on', S.captionsOn);
+  b.setAttribute('aria-pressed', S.captionsOn);
+  b.innerHTML = icon(S.captionsOn ? 'captions' : 'captionsOff');
 }
 
-function outcomeSheet(app) {
+// ================================================================ end of call
+export function requestEnd(app) {
+  if (!S || S.phase === 'precall') return app.go('home');
+  if (app.cfg.confirmEnd) {
+    app.sheet(`<h2>${esc(app.t('endConfirm'))}</h2><div class="stack tight" data-scan-group>
+      <button class="btn danger xl block" data-scan data-action="t-end-yes">${icon('phoneOff')}${esc(app.t('endYes'))}</button>
+      <button class="btn xl block" data-scan data-action="sheet-close">${esc(app.t('keepTalking'))}</button></div>`, { label: app.t('endConfirm') });
+  } else askOutcome(app);
+}
+
+function askOutcome(app) {
   const { t } = app;
+  S.epoch++;
   S.asr.stop();
   app.out.stop();
-  if (S.phase !== 'live' || S.transcript.entries.length === 0) return finish(app, 'unknown');
-  app.sheet(`<h2>${esc(t('howDidItGo'))}</h2><p class="hint">${esc(t('outcomeHint'))}</p>
-    <div class="stack" data-scan-group>
-      <button class="btn btn-accent btn-xl" data-scan data-action="talk-outcome" data-o="completed">✅ ${esc(t('outcomeCompleted'))}</button>
-      <button class="btn btn-card btn-xl" data-scan data-action="talk-outcome" data-o="hung_up">📵 ${esc(t('outcomeHungUp'))}</button>
-      <button class="btn btn-xl" data-scan data-action="talk-outcome" data-o="needed_help">🤝 ${esc(t('outcomeHelp'))}</button>
-      <button class="btn btn-ghost" data-scan data-action="talk-outcome" data-o="unknown">${esc(t('skip'))}</button>
-    </div>`, { label: t('howDidItGo') });
+  if (!S.transcript.entries.length) return finish(app, 'unknown');
+  app.sheet(`<div><h2>${esc(t('howDidItGo'))}</h2><p class="hint" style="margin-top:6px">${esc(t('outcomeHint'))}</p></div>
+    <div class="outcome" data-scan-group>
+      <button data-scan data-action="t-outcome" data-o="completed">${icon('ok')}${esc(t('outcomeCompleted'))}</button>
+      <button data-scan data-action="t-outcome" data-o="needed_help">${icon('people')}${esc(t('outcomeHelp'))}</button>
+      <button data-scan data-action="t-outcome" data-o="hung_up">${icon('phoneMissed')}${esc(t('outcomeHungUp'))}</button>
+    </div>
+    <button class="btn block line" data-scan data-action="t-outcome" data-o="unknown">${esc(t('skip'))}</button>`, { label: t('howDidItGo'), locked: true });
 }
 
 function finish(app, outcome) {
   app.closeSheet();
-  if (S.phase === 'live') {
-    const now = Date.now();
-    const tr = endTranscript(S.transcript, { at: now, outcome });
-    app.log({ type: 'session_end', session: S.id, mode: S.mode, outcome, durationMs: now - (S.liveAt || S.startedAt) });
-    if (tr.entries.length && !app.demo) app.saveHistory(pruneHistory([tr, ...app.state.history]));
-  }
+  const now = Date.now();
+  const tr = endTranscript(S.transcript, { at: now, outcome });
+  app.log({ type: 'session_end', session: S.id, mode: S.mode, outcome, durationMs: now - (S.liveAt || S.startedAt) });
+  if (tr.entries.length && !app.demo) app.saveHistory(pruneHistory([tr, ...app.state.history]));
   setSpeakerphone(false);
   app.go('home');
 }
 
-// ------------------------------------------------------------------ actions
+const answer = (app, speakOpening) => {
+  Object.assign(S, { phase: 'live', liveAt: Date.now(), speakOpening });
+  if (S.tray === 'guide' && speakOpening && app.state.settings.autoOpening) S.step = 1;
+  app.out.stop();
+  app.render();
+};
+
+// ================================================================ actions
 export const actions = {
-  'talk-end': (app) => requestEnd(app),
-  'talk-end-confirmed': (app) => { app.closeSheet(); outcomeSheet(app); },
-  'talk-outcome': (app, el) => finish(app, el.dataset.o),
-  'talk-dial': (app) => {
+  't-cancel': (app) => app.go('home'),
+  't-end': (app) => requestEnd(app),
+  't-end-yes': (app) => { app.closeSheet(); askOutcome(app); },
+  't-outcome': (app, el) => finish(app, el.dataset.o),
+  't-device': (app, el) => app.setSettings({ callDevice: el.dataset.v }),
+  't-dial': (app) => {
+    const n = dialString(S.number || S.typed, S.menuKeys);
+    if (!n) { $('#t-num')?.focus(); return; }
     setSpeakerphone(true);
-    if (!placeCall(S.dial || S.number)) app.toast(app.t('precall1NoNumber'));
+    placeCall(n);
   },
-  'talk-answered': (app) => { goLive(app, { opening: true }); app.render(); },
-  'talk-menu-call': (app) => { S.showKeypad = true; goLive(app, { opening: false }); app.render(); },
-  'talk-mic': (app) => {
+  't-preview': (app) => app.say(openingScript(app.state.settings.lang, app.state.settings.name, app.cfg.opening)),
+  't-answered': (app) => answer(app, true),
+  't-menu-call': (app) => { S.tray = 'keys'; answer(app, false); },
+  't-mic': (app) => {
     S.captionsOn = !S.captionsOn;
-    if (S.captionsOn && S.phase === 'live') startCaptions(app);
-    if (!S.captionsOn) { S.asr.stop(); S.captionState = 'off'; S.interim = ''; }
-    const b = $('#talk-mic');
-    if (b) { b.classList.toggle('on', S.captionsOn); b.setAttribute('aria-pressed', S.captionsOn); b.innerHTML = icon(S.captionsOn ? 'mic' : 'micOff'); }
+    S.note = '';
+    if (S.captionsOn) startCaptions(app);
+    else { S.asr.stop(); S.listening = false; S.interim = ''; }
+    syncMic();
     paintCaptions(app);
-    paintStatus(app);
+    paintTurn(app);
   },
-  'talk-speak': (app) => speakCompose(app),
-  'talk-clear': (app) => {
-    S.compose = '';
-    S.keystrokes = 0;
-    S.composeStart = null;
-    const ta = $('#talk-text');
-    if (ta) { ta.value = ''; ta.focus(); }
-    paintSuggest(app);
+  't-newest': (app) => paintCaptions(app, { force: true }),
+  't-speak': (app) => {
+    if (S.current && !S.current.filler) { S.epoch++; app.out.stop(); return; }
+    speakCompose(app);
   },
-  'talk-suggest': (app, el) => {
+  't-suggest': (app, el) => {
     S.keystrokes += 1;
     S.usedSuggestion = true;
-    S.composeStart = S.composeStart || Date.now();
-    S.compose = el.dataset.phrase ? el.dataset.phrase + ' ' : applyWord(S.compose, el.dataset.word);
-    const ta = $('#talk-text');
-    if (ta) { ta.value = S.compose; ta.focus(); ta.setSelectionRange(S.compose.length, S.compose.length); }
-    paintSuggest(app);
+    S.composeStart ||= Date.now();
+    setCompose(app, el.dataset.phrase ? `${el.dataset.phrase} ` : applyWord(S.compose, el.dataset.word));
   },
-  'talk-phrase': (app, el) => {
-    const p = findPhrase(el.dataset.id, app.state.custom);
+  't-phrase': (app, el) => {
+    const p = app.phrase(el.dataset.id);
     if (!p) return;
-    const text = pick(p.text, app.state.settings.lang);
-    if (p.stem) return actions['talk-phrase-edit'](app, el);
+    if (p.stem) return actions['t-phrase-edit'](app, el);
     if (p.id === 'g3') app.log({ type: 'repeat_request', session: S.id });
-    speak(app, text, { source: app.cfg.layout === 'symbols' ? 'symbol' : 'phrase', keystrokes: 1, composeMs: 0 });
-    if (app.cfg.guided && S.guidedStep === 0) { S.guidedStep = 1; repaintInput(app); }
+    if (p.id === 'b5') { S.guard = false; paintAlerts(app); }
+    speak(app, pick(p.text, app.state.settings.lang), { source: S.tray === 'pictures' || S.tray === 'guide' ? 'symbol' : 'phrase', keystrokes: 1, composeMs: 0 });
+    if (S.tray === 'guide' && S.step === 0) { S.step = 1; repaintDock(app); }
   },
-  'talk-phrase-edit': (app, el) => {
-    const p = findPhrase(el.dataset.id, app.state.custom);
+  't-phrase-edit': (app, el) => {
+    const p = app.phrase(el.dataset.id);
     if (!p) return;
-    if (!S.showKeyboard) { S.showKeyboard = true; repaintInput(app); }
-    S.compose = pick(p.text, app.state.settings.lang) + ' ';
+    if (!S.keyboard) S.keyboard = true;
+    if (window.innerWidth < 980) S.tray = null;
+    S.compose = `${pick(p.text, app.state.settings.lang)} `;
     S.keystrokes += 1;
     S.usedSuggestion = true;
-    S.composeStart = S.composeStart || Date.now();
-    const ta = $('#talk-text');
-    if (ta) { ta.value = S.compose; ta.focus(); ta.setSelectionRange(S.compose.length, S.compose.length); }
-    paintSuggest(app);
+    S.composeStart ||= Date.now();
+    repaintDock(app);
+    setCompose(app, S.compose);
   },
-  'talk-scenario': (app, el) => { S.scenario = el.dataset.id; repaintInput(app); },
-  'talk-intro': (app) => introduce(app),
-  'talk-keypad': (app) => { S.showKeypad = !S.showKeypad; repaintInput(app); },
-  'talk-keyboard': (app) => { S.showKeyboard = !S.showKeyboard; repaintInput(app); if (S.showKeyboard) $('#talk-text')?.focus(); },
-  'talk-guided': (app, el) => { S.guidedStep = Math.max(0, Math.min(2, S.guidedStep + Number(el.dataset.dir))); repaintInput(app); },
-  'talk-dtmf': (app, el) => {
-    const d = el.dataset.d;
+  't-topic': (app, el) => { S.topic = el.dataset.id; repaintDock(app); },
+  't-tool': (app, el) => {
+    const id = el.dataset.id;
+    if (id === 'again') {
+      const last = S.transcript.entries.findLast((e) => e.who === 'me' && e.source !== 'filler');
+      if (last) speak(app, last.text, { source: 'phrase', keystrokes: 1, composeMs: 0 });
+      else introduce(app);
+      return;
+    }
+    if (id === 'keyboard') {
+      S.keyboard = !S.keyboard;
+      if (S.keyboard && window.innerWidth < 980) S.tray = null;
+      else if (!S.keyboard) S.tray = layoutOf(app.cfg) === 'symbols' ? 'pictures' : layoutOf(app.cfg) === 'guided' ? 'guide' : S.tray;
+      repaintDock(app);
+      if (S.keyboard) $('#t-text')?.focus();
+      return;
+    }
+    const fixed = window.innerWidth >= 980 || ['symbols', 'guided'].includes(layoutOf(app.cfg));
+    S.tray = S.tray === id && !fixed ? null : id;
+    if (fixed && window.innerWidth < 980) S.keyboard = false;
+    repaintDock(app);
+  },
+  't-step': (app, el) => { S.step = Math.max(0, Math.min(2, S.step + Number(el.dataset.dir))); repaintDock(app); },
+  't-resay': (app, el) => { const e = S.transcript.entries[Number(el.dataset.i)]; if (e) speak(app, e.text, { source: 'phrase', keystrokes: 1, composeMs: 0 }); },
+  't-guard-x': (app) => { S.guard = false; paintAlerts(app); },
+  't-menu-x': (app) => { S.menu = []; paintAlerts(app); },
+  't-key': (app, el) => {
+    const { d } = el.dataset;
     playDtmf(d);
     app.log({ type: 'ivr_press', session: S.id, digit: d });
+    if (el.classList.contains('key')) { S.menu = []; paintAlerts(app); }
     app.toast(app.t('ivrPressed', { digit: d }));
   },
-  'talk-download-model': async (app) => {
+  't-download': async (app) => {
     const api = window.vfcDesktop?.asr;
     if (!api) return;
-    const off = api.onProgress((p) => { S && (S.captionNote = app.t('downloading', { p: Math.round(p * 100) }), S.captionAction = null, paintCaptions(app)); });
+    const mine = S;
+    const off = api.onProgress((p) => { if (S === mine) { S.note = app.t('downloading', { p: Math.round(p * 100) }); S.noteAction = null; paintCaptions(app); } });
     try {
       await api.download(app.lang.bcp47);
-      off?.();
-      if (S) startCaptions(app);
-    } catch (err) {
-      off?.();
-      if (S) { S.captionNote = String(err?.message || err); paintCaptions(app); }
-    }
+      if (S === mine) startCaptions(app);
+    } catch {
+      if (S === mine) { S.note = app.t('downloadFailed'); S.noteAction = 'download'; paintCaptions(app); }
+    } finally { off?.(); }
   },
 };
 
 export const inputs = {
-  'talk-compose': (app, el, e) => {
+  't-num': (app, el) => { S.typed = el.value; },
+  't-compose': (app, el, e) => {
     if (!S) return;
     S.compose = el.value;
-    S.lastKeyAt = Date.now();
-    S.composeStart = S.composeStart || Date.now();
+    S.composeStart = S.compose.trim() ? S.composeStart || Date.now() : null;
     if (e.inputType !== 'insertReplacementText') S.keystrokes += 1;
     S.turn.composeActivity(Date.now());
-    paintSuggest(app);
+    grow(el);
+    paintChips(app);
+    paintTurn(app);
   },
 };
 
-// ------------------------------------------------------------------ demo (screenshots only)
+// ================================================================ demo (screenshots only)
 function seedDemo(app) {
+  const q = new URLSearchParams(location.search);
+  if (q.get('pre') === '1') { S.contact = 'Clinic'; S.number = '1800 123 4567'; return; }
   const lang = app.state.settings.lang;
-  const at = Date.now() - 60000;
-  S.contact = S.contact || 'SBI helpline';
+  const say = (id) => pick(findPhrase(id).text, lang);
+  S.contact = lang === 'hi' ? 'बैंक' : 'Bank helpline';
   S.phase = 'live';
-  S.liveAt = at;
-  S.scenario = 'bank';
+  S.liveAt = Date.now() - 64000;
+  S.topic = 'bank';
+  S.listening = true;
+  if (S.tray === 'guide') S.step = 1;
   const lines = lang === 'hi'
-    ? [['them', 'नमस्ते, एसबीआई ग्राहक सेवा में आपका स्वागत है। मैं आपकी क्या मदद कर सकती हूँ?'], ['me', pick(findPhrase('g1').text, lang)], ['them', 'जी ज़रूर, आराम से लिखिए। आपको किस चीज़ में मदद चाहिए?'], ['me', pick(findPhrase('b2').text, lang)], ['them', 'कार्ड के आख़िरी चार अंक बताइए।']]
-    : [['them', 'Welcome to SBI customer care. For account balance press 1, to block your card press 2, for other queries press 9.'], ['them', 'Hello, this is Priya. How may I help you?'], ['me', pick(findPhrase('g1').text, lang)], ['them', 'Sure, take your time. What do you need help with?'], ['me', pick(findPhrase('b2').text, lang)], ['them', 'Okay. Please tell me the last four digits of the card.']];
-  lines.forEach(([who, text], i) => { S.transcript = addEntry(S.transcript, { who, text, at: at + i * 9000 }); });
-  S.menu = parseIvr(lines[0][1]);
-  S.turn.theirSpeech(Date.now() - 5000);
-  S.turn.tick(Date.now());
-  S.compose = lang === 'hi' ? 'कार्ड के आख़िरी अंक ' : 'The last four digits are ';
+    ? [['them', 'नमस्ते, ग्राहक सेवा में आपका स्वागत है।'], ['me', say('g1')], ['them', 'ज़रूर, आराम से बताइए।'], ['me', say('b2')], ['them', 'कार्ड के आख़िरी चार अंक बताइए।']]
+    : [['them', 'Hello, this is customer care. How may I help you?'], ['me', say('g1')], ['them', 'Sure, take your time.'], ['me', say('b2')], ['them', 'Okay. What are the last four digits of the card?']];
+  if (q.get('menu') === '1') lines.splice(0, lines.length, ['them', 'Welcome. For account balance press 1, to block your card press 2, for other queries press 9.']);
+  if (q.get('guard') === '1') lines.push(['them', 'Now please tell me the OTP you just received.']);
+  lines.forEach(([who, text], i) => { S.transcript = addEntry(S.transcript, { who, text, at: S.liveAt + i * 9000 }); });
+  S.menu = parseIvr(q.get('menu') === '1' ? lines[0][1] : '');
+  S.guard = q.get('guard') === '1';
+  S.demoTurn = q.get('turn') || 'yours';
+  if (S.demoTurn === 'theirs') S.interim = q.get('live') || 'Okay, I can see your account now. Can you tell me';
+  if (S.demoTurn === 'speaking') { S.current = { source: 'typed' }; S.spokenText = say('b2'); }
+  if (q.get('tray')) S.tray = q.get('tray');
+  S.compose = S.keyboard && q.get('type') !== '0' ? (lang === 'hi' ? 'आख़िरी अंक 44' : 'I want to bl') : '';
 }

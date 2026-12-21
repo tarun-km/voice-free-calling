@@ -6,6 +6,8 @@ export const DEFAULT_SETTINGS = {
   lang: 'en', // phrase + speech language
   uiLang: 'en', // interface language (en, hi)
   name: '',
+  details: { phone: '', address: '', dob: '' }, // spoken as one-tap answers
+  callDevice: '', // '' = platform default | 'this' = the call is on this phone | 'other' = on a phone next to it
   theme: 'dark', // dark | light | contrast (a profile may force contrast)
   voiceURI: '',
   rate: 0.95,
@@ -17,6 +19,7 @@ export const DEFAULT_SETTINGS = {
   yourTurnAfterSec: 1.3,
   captionsOn: true,
   captionEngine: 'auto', // auto | native | web | vosk
+  scanMode: 'off', // off = press the big buttons | switch = Space/Enter/switch | anywhere = tap anywhere
   scanIntervalSec: 1.6,
   fontScale: 1, // user multiplier on top of the profile
   studyMode: false,
@@ -37,7 +40,11 @@ export function normalizeSettings(raw = {}) {
   s.fontScale = clamp(s.fontScale, 0.85, 1.6, 1);
   if (!['dark', 'light', 'contrast'].includes(s.theme)) s.theme = 'dark';
   if (!['en', 'hi'].includes(s.uiLang)) s.uiLang = 'en';
+  if (!['off', 'switch', 'anywhere'].includes(s.scanMode)) s.scanMode = 'off';
+  if (!['', 'this', 'other'].includes(s.callDevice)) s.callDevice = '';
   s.name = String(s.name || '').slice(0, 40);
+  const d = s.details && typeof s.details === 'object' ? s.details : {};
+  s.details = Object.fromEntries(['phone', 'address', 'dob'].map((k) => [k, String(d[k] || '').slice(0, 160)]));
   return s;
 }
 
@@ -76,7 +83,7 @@ export function telLink(number) {
 }
 
 export const DEFAULT_CONTACTS = [
-  { id: 'k1', name: 'Bank helpline', number: '', scenario: 'bank', icon: '🏦' },
+  { id: 'k1', name: 'Bank', number: '', scenario: 'bank', icon: '🏦' },
   { id: 'k2', name: 'Clinic', number: '', scenario: 'clinic', icon: '🩺' },
   { id: 'k3', name: 'Delivery', number: '', scenario: 'delivery', icon: '📦' },
 ];

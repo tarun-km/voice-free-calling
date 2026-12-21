@@ -49,6 +49,10 @@ export const SCENARIOS = [
         ta: 'எனக்குப் புரியவில்லை.', te: 'నాకు అర్థం కాలేదు.', bn: 'আমি বুঝতে পারিনি।',
       } },
       { id: 'g10', icon: '👌', core: true, text: { en: 'Okay.', hi: 'ठीक है।', mr: 'ठीक आहे.', kn: 'ಸರಿ.', ta: 'சரி.', te: 'సరే.', bn: 'ঠিক আছে।' } },
+      { id: 'g11', icon: '👂', core: true, text: {
+        en: 'Can you hear me?', hi: 'क्या आपको आवाज़ आ रही है?', mr: 'तुम्हाला ऐकू येत आहे का?', kn: 'ನಿಮಗೆ ಕೇಳಿಸುತ್ತಿದೆಯೇ?',
+        ta: 'உங்களுக்குக் கேட்கிறதா?', te: 'మీకు వినిపిస్తోందా?', bn: 'আপনি কি শুনতে পাচ্ছেন?',
+      } },
       { id: 'g8', icon: '📩', text: {
         en: 'Please send this information to this same number by SMS or WhatsApp.',
         hi: 'कृपया यह जानकारी इसी नंबर पर SMS या WhatsApp से भेज दीजिए।',
@@ -266,3 +270,19 @@ export const MISSED_CALL = {
   te: 'క్షమించండి, మీ కాల్ మిస్ అయింది. నేను ఫోన్‌లో మాట్లాడలేను. దయచేసి ఇక్కడ లేదా WhatsApp లో సందేశం పంపండి.',
   bn: 'দুঃখিত, আপনার কলটি ধরতে পারিনি। আমি ফোনে কথা বলতে পারি না। দয়া করে এখানে বা WhatsApp-এ মেসেজ পাঠান।',
 };
+
+// "My details": facts people are asked for on almost every call. The value is typed once by the user.
+export const DETAILS = [
+  { id: 'name', icon: '🙂', text: {
+    en: 'My name is {v}.', hi: 'मेरा नाम {v} है।', mr: 'माझे नाव {v} आहे.', kn: 'ನನ್ನ ಹೆಸರು {v}.', ta: 'என் பெயர் {v}.', te: 'నా పేరు {v}.', bn: 'আমার নাম {v}।',
+  } },
+  { id: 'phone', icon: '📱', text: {
+    en: 'My phone number is {v}.', hi: 'मेरा फ़ोन नंबर है {v}।', mr: 'माझा फोन नंबर {v} आहे.', kn: 'ನನ್ನ ಫೋನ್ ನಂಬರ್ {v}.', ta: 'என் ஃபோன் எண் {v}.', te: 'నా ఫోన్ నంబర్ {v}.', bn: 'আমার ফোন নম্বর {v}।',
+  } },
+  { id: 'address', icon: '🏠', text: {
+    en: 'My address is {v}.', hi: 'मेरा पता है: {v}।', mr: 'माझा पत्ता: {v}.', kn: 'ನನ್ನ ವಿಳಾಸ: {v}.', ta: 'என் முகவரி: {v}.', te: 'నా చిరునామా: {v}.', bn: 'আমার ঠিকানা: {v}।',
+  } },
+  { id: 'dob', icon: '🎂', text: {
+    en: 'My date of birth is {v}.', hi: 'मेरी जन्मतिथि है {v}।', mr: 'माझी जन्मतारीख {v} आहे.', kn: 'ನನ್ನ ಹುಟ್ಟಿದ ದಿನಾಂಕ {v}.', ta: 'என் பிறந்த தேதி {v}.', te: 'నా పుట్టిన తేదీ {v}.', bn: 'আমার জন্মতারিখ {v}।',
+  } },
+];

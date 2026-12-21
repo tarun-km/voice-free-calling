@@ -1,7 +1,7 @@
 // Phrase helpers: language fallback, custom phrases, opening script, missed-call text.
-import { LANGUAGES, SCENARIOS, OPENING, MISSED_CALL } from './phrasebank.js';
+import { LANGUAGES, SCENARIOS, OPENING, MISSED_CALL, DETAILS } from './phrasebank.js';
 
-export { LANGUAGES, SCENARIOS };
+export { LANGUAGES, SCENARIOS, DETAILS };
 
 export function language(code) {
   return LANGUAGES.find((l) => l.code === code) || LANGUAGES[0];
@@ -88,4 +88,31 @@ export function sentences(text) {
   const t = prepareSpeech(text, 2000);
   if (!t) return [];
   return t.split(/(?<=[.!?।])\s+/u).filter(Boolean);
+}
+
+/** One-tap answers built from the user's own details: [{ id: 'me-phone', icon, text }]. */
+export function detailPhrases(lang, details = {}) {
+  return DETAILS.filter((d) => String(details[d.id] || '').trim())
+    .map((d) => ({ id: `me-${d.id}`, icon: d.icon, text: pick(d.text, lang).replace('{v}', String(details[d.id]).trim()) }));
+}
+
+const MONTH_BEFORE = /(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s*$/i;
+const MONEY_AFTER = /^\s*(?:rupees?|rs\b|inr\b|lakhs?|crores?|रुपये|रुपए|रूपये)/i;
+
+/**
+ * Rewrite text for the speech engine only. Card, phone and reference numbers are read digit by digit
+ * in short groups ("98450 12345" -> "9 8 4 5 0, 1 2 3 4 5"), because "nine billion eight hundred..."
+ * is useless on a call. Amounts, dates, times and years after a month are left alone.
+ */
+export function speakable(text) {
+  return String(text ?? '').replace(/(^|[^\d.,:\/₹])(\+?\d(?:[ -]?\d){3,})(?![\d]*[.,:\/]\d)/g, (all, lead, run, at, whole) => {
+    const before = whole.slice(0, at + lead.length);
+    const after = whole.slice(at + all.length);
+    const digits = run.replace(/\D/g, '');
+    if (/(?:₹|\brs\.?|\binr)\s*$/i.test(before) || MONEY_AFTER.test(after)) return all;
+    if (digits.length === 4 && /^(?:19|20)/.test(digits) && MONTH_BEFORE.test(before)) return all;
+    const size = digits.length === 10 ? 5 : 4;
+    const groups = digits.match(new RegExp(`\\d{1,${size}}`, 'g')).map((g) => g.split('').join(' '));
+    return `${lead}${run.startsWith('+') ? 'plus ' : ''}${groups.join(', ')}`;
+  });
 }

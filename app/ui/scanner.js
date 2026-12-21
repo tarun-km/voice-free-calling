@@ -3,7 +3,8 @@
 // group; items inside are then highlighted; a press activates the item. A long pause returns to groups.
 // Switch = Space, Enter, any Bluetooth switch that sends those keys, or a tap anywhere on screen.
 
-export function createScanner({ intervalMs = 1600, touchAnywhere = true } = {}) {
+export function createScanner({ intervalMs = 1600 } = {}) {
+  let touchAnywhere = false;
   let enabled = false;
   let timer = null;
   let level = 'groups';
@@ -119,8 +120,9 @@ export function createScanner({ intervalMs = 1600, touchAnywhere = true } = {}) 
 
   return {
     get enabled() { return enabled; },
-    enable(ms = interval) {
+    enable(ms = interval, anywhere = false) {
       interval = ms;
+      touchAnywhere = anywhere;
       if (enabled) return restart();
       enabled = true;
       document.addEventListener('keydown', onKey, true);

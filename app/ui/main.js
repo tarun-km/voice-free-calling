@@ -6,11 +6,11 @@ import { esc } from './dom.js';
 import { createScanner } from './scanner.js';
 import { resolveConfig } from '../core/profiles.js';
 import { THEMES } from '../core/design.js';
-import { language, corpus, prepareSpeech } from '../core/phrases.js';
+import { language, corpus, prepareSpeech, speakable, scenarios, detailPhrases, findPhrase } from '../core/phrases.js';
 import { createPredictor } from '../core/predict.js';
 import { record } from '../core/metrics.js';
 import { normalizeSettings } from '../core/settings.js';
-import { createSpeechOut, platform } from '../platform/speech.js';
+import { createSpeechOut, platform, setChrome } from '../platform/speech.js';
 
 import * as onboarding from './views/onboarding.js';
 import * as home from './views/home.js';
@@ -19,14 +19,14 @@ import * as phrases from './views/phrases.js';
 import * as history from './views/history.js';
 import * as insights from './views/insights.js';
 import * as settings from './views/settings.js';
+import * as needs from './needs.js';
 
 const VIEWS = { onboarding, home, talk, phrases, history, insights, settings };
 const NAV = [
   ['home', 'home', 'navHome'],
-  ['talk', 'chat', 'navTalk'],
   ['phrases', 'book', 'navPhrases'],
+  ['talk', 'phone', 'navTalk'],
   ['history', 'clock', 'navHistory'],
-  ['insights', 'chart', 'navInsights'],
   ['settings', 'sliders', 'navSettings'],
 ];
 
@@ -35,6 +35,7 @@ const state = loadState();
 const params = new URLSearchParams(location.search);
 
 const app = {
+  version: '0.3.0',
   state,
   route: { name: 'home', params: {} },
   platform: platform(),
@@ -56,6 +57,7 @@ if (params.get('lang')) state.settings.lang = params.get('lang');
 if (params.get('ui')) state.settings.uiLang = params.get('ui');
 if (params.get('theme')) state.settings.theme = params.get('theme');
 if (params.get('name')) state.settings.name = params.get('name');
+if (demo && params.get('scan')) Object.assign(state.settings, { scanMode: 'switch', scanIntervalSec: 1 });
 app.demo = demo;
 if (demo && params.get('seed') === '1') seedDemoData(state);
 
@@ -81,7 +83,7 @@ function seedDemoData(st) {
   const mk = (id, contact, mins, outcome, lines) => ({ id, mode: 'call', contact, lang: 'en', startedAt: now - mins * 60000, endedAt: now - mins * 60000 + 184000, outcome,
     entries: lines.map(([who, text], i) => ({ who, text, at: now - mins * 60000 + i * 15000 })) });
   st.history = [
-    mk('h1', 'SBI helpline', 42, 'completed', [['them', 'How can I help you?'], ['me', 'I want to block my debit card.'], ['them', 'Done. Your reference number is 4471.']]),
+    mk('h1', 'Bank', 42, 'completed', [['them', 'How can I help you?'], ['me', 'I want to block my debit card.'], ['them', 'Done. Your reference number is 4471.']]),
     mk('h2', 'Clinic', 60 * 26, 'completed', [['them', 'Dr Rao is available at 5 pm.'], ['me', 'Is the appointment confirmed?'], ['them', 'Yes, confirmed.']]),
     mk('h3', 'Delivery', 60 * 50, 'hung_up', [['them', 'Hello? Hello?']]),
   ];
@@ -90,7 +92,7 @@ function seedDemoData(st) {
 function refreshDerived() {
   const s = state.settings;
   app.t = translator(s.uiLang);
-  app.cfg = resolveConfig(s.profiles);
+  app.cfg = resolveConfig(s.profiles, s);
   app.lang = language(s.lang);
   applyTheme();
 }
@@ -110,12 +112,23 @@ function applyTheme() {
   r.dataset.theme = name;
   r.dataset.reduceMotion = String(app.cfg.reduceMotion);
   r.lang = s.uiLang === 'hi' ? 'hi' : 'en';
+  document.body.classList.toggle('calm', app.cfg.calm);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.bg);
+  setChrome(t.bg, name === 'light');
 }
 
 function rebuildPredictor() {
   app.predictor = createPredictor([...corpus(state.settings.lang, state.custom), ...state.learned]);
 }
+
+/** Topics for the phrase tray: my details first (if any), then the built-in topics with my own phrases. */
+app.topics = () => {
+  const s = state.settings;
+  const mine = detailPhrases(s.lang, { ...s.details, name: s.name });
+  const list = scenarios(state.custom);
+  return mine.length ? [{ id: 'mine', label: { en: 'My details', hi: 'मेरी जानकारी' }, phrases: mine }, ...list] : list;
+};
+app.phrase = (id) => app.topics().flatMap((x) => x.phrases).find((p) => p.id === id) || findPhrase(id, state.custom);
 
 // ---------------------------------------------------------------- state API
 app.setSettings = (patch, { rerender = true } = {}) => {
@@ -144,7 +157,7 @@ app.say = (text, extra = {}) => {
   const clean = prepareSpeech(text);
   if (!clean) return Promise.resolve(false);
   app.out.stop();
-  return app.out.speak(clean, { lang: app.lang.bcp47, voice: s.voiceURI, rate: s.rate, pitch: s.pitch, volume: s.volume, ...extra });
+  return app.out.speak(speakable(clean), { lang: app.lang.bcp47, voice: s.voiceURI, rate: s.rate, pitch: s.pitch, volume: s.volume, ...extra });
 };
 
 // ---------------------------------------------------------------- routing
@@ -152,45 +165,55 @@ let current = null;
 app.go = (name, routeParams = {}) => {
   if (!VIEWS[name]) name = 'home';
   app.route = { name, params: routeParams };
-  render();
-  window.scrollTo(0, 0);
+  const swap = () => { render(); window.scrollTo(0, 0); };
+  if (document.startViewTransition && !app.cfg.reduceMotion && !demo && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(swap);
+  else swap();
 };
 
 function render() {
-  if (!state.settings.onboarded && app.route.name !== 'onboarding') app.route = { name: 'onboarding', params: {} };
+  if ((!state.settings.onboarded || (demo && params.has('obstep'))) && app.route.name !== 'onboarding') app.route = { name: 'onboarding', params: {} };
   const view = VIEWS[app.route.name];
   if (current && current !== view) current.unmount?.(app);
   current = view;
-  const navVisible = !['onboarding', 'talk'].includes(app.route.name);
-  root.innerHTML = view.render(app) + (navVisible ? navHtml() : '');
+  // Re-rendering must not lose the place of someone using a keyboard, a switch or a screen reader.
+  const at = focusKey(document.activeElement);
+  root.innerHTML = view.render(app);
   view.mount?.(app, root);
+  if (at) root.querySelector(at)?.focus({ preventScroll: true });
   updateScanner();
+}
+function focusKey(el) {
+  if (!el || el === document.body || !root.contains(el)) return null;
+  if (el.id) return `#${CSS.escape(el.id)}`;
+  const d = Object.entries(el.dataset).filter(([k]) => k !== 'scan' && k !== 'on');
+  return d.length ? d.map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${CSS.escape(v)}"]`).join('') : null;
 }
 app.render = render;
 
-function navHtml() {
-  const allowed = app.cfg.nav;
-  const items = NAV.filter(([id]) => allowed.includes(id));
-  return `<nav class="nav" aria-label="Main" data-scan-group>${items
-    .map(([id, ic, label]) => `<button data-scan data-action="nav" data-to="${id}" ${app.route.name === id ? 'aria-current="page"' : ''} aria-label="${esc(app.t(label))}">${icon(ic)}<span class="nav-label">${esc(app.t(label))}</span></button>`)
-    .join('')}</nav>`;
-}
+/** App bar with the navigation: floating at the bottom on phones, in the bar on wide screens. */
+app.bar = () => {
+  const items = NAV.filter(([id]) => app.cfg.nav.includes(id));
+  const initial = [...(state.settings.name || '')][0]?.toUpperCase();
+  return `<div class="bar"><div class="brand"><span class="mark">${icon('logo')}</span><span>${esc(app.t('appName'))}</span></div>
+    <nav class="nav" aria-label="${esc(app.t('mainMenu'))}" data-scan-group>${items.map(([id, ic, label]) => `<button class="${id === 'talk' ? 'nav-talk' : ''}" data-scan data-action="nav" data-to="${id}" ${app.route.name === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${esc(app.t(label))}</span></button>`).join('')}</nav>
+    <button class="avatar" data-action="nav" data-to="settings" aria-label="${esc(app.t('navSettings'))}">${initial ? esc(initial) : icon('user')}</button></div>`;
+};
 
 function updateScanner() {
-  if (app.cfg.scanning && (!app.demo || params.get('scan') === '1')) app.scanner.enable(state.settings.scanIntervalSec * 1000);
+  if (app.cfg.scanning && state.settings.onboarded) app.scanner.enable(state.settings.scanIntervalSec * 1000, state.settings.scanMode === 'anywhere');
   else app.scanner.disable();
 }
 
 // ---------------------------------------------------------------- actions
 const actions = { nav: (a, el) => a.go(el.dataset.to), 'sheet-close': (a) => a.closeSheet() };
 const inputs = {};
-for (const v of Object.values(VIEWS)) {
+for (const v of [...Object.values(VIEWS), needs]) {
   Object.assign(actions, v.actions || {});
   Object.assign(inputs, v.inputs || {});
 }
 
 document.addEventListener('click', (e) => {
-  if (e.target.classList?.contains('sheet-backdrop')) return app.closeSheet();
+  if (e.target.classList?.contains('sheet-back')) { if (!e.target.dataset.locked) app.closeSheet(); return; }
   const el = e.target.closest('[data-action]');
   if (!el || el.disabled) return;
   const fn = actions[el.dataset.action];
@@ -209,20 +232,33 @@ for (const type of ['input', 'change']) {
 }
 
 // ---------------------------------------------------------------- sheets and toasts
-app.sheet = (html, { label = '', onMount } = {}) => {
-  app.closeSheet();
+let opener = null;
+app.sheet = (html, { label = '', locked = false } = {}) => {
+  const from = document.querySelector('.sheet-back') ? opener : focusKey(document.activeElement);
+  document.querySelector('.sheet-back')?.remove();
+  opener = from;
   const wrap = document.createElement('div');
-  wrap.className = 'sheet-backdrop';
-  wrap.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(label)}">${html}</div>`;
+  wrap.className = 'sheet-back';
+  if (locked) wrap.dataset.locked = '1';
+  wrap.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(label)}" tabindex="-1">${html}</div>`;
   document.body.appendChild(wrap);
-  onMount?.(wrap.firstElementChild);
-  wrap.querySelector('button, input, textarea, select')?.focus();
+  root.inert = true; // keeps focus and screen readers inside the sheet
+  wrap.firstElementChild.focus();
   app.scanner.refresh();
 };
 app.closeSheet = () => {
-  document.querySelector('.sheet-backdrop')?.remove();
+  const wrap = document.querySelector('.sheet-back');
+  if (!wrap) return;
+  wrap.remove();
+  root.inert = false;
+  if (opener) root.querySelector(opener)?.focus({ preventScroll: true });
+  opener = null;
   app.scanner.refresh();
 };
+document.addEventListener('keydown', (e) => {
+  const wrap = e.key === 'Escape' && document.querySelector('.sheet-back');
+  if (wrap && !wrap.dataset.locked) app.closeSheet();
+});
 
 let toastTimer;
 app.toast = (msg) => {
@@ -236,7 +272,8 @@ app.toast = (msg) => {
 
 // Android back button: handled in the page first.
 window.vfcBack = () => {
-  if (document.querySelector('.sheet-backdrop')) { app.closeSheet(); return true; }
+  const sheet = document.querySelector('.sheet-back');
+  if (sheet) { if (!sheet.dataset.locked) app.closeSheet(); return true; }
   if (app.route.name === 'talk') { talk.requestEnd(app); return true; }
   if (app.route.name !== 'home' && state.settings.onboarded) { app.go('home'); return true; }
   return false;
