@@ -19,13 +19,35 @@ Status: **Build**: a real gap remains, and this project designs and builds the a
 | Estimated effort for v1 | M |
 | Problems backed by published sources | 2 of 5 (3 citations) |
 
-## First slice (running now)
+## Download (v0.2.0, pre-release)
 
-A dependency-free web page covering the v1 core job: typed or tapped replies spoken aloud, quick phrases for bank, doctor and delivery, a pre-call script card, and live captions when the browser supports speech recognition.
+| Platform | Get it |
+|---|---|
+| Android (8.0+) | [VoiceFreeCalling.apk](https://github.com/tarun-km/voice-free-calling/releases/latest/download/VoiceFreeCalling.apk), sideload; no internet permission |
+| Windows 10/11 | [VoiceFreeCalling-Setup.exe](https://github.com/tarun-km/voice-free-calling/releases/latest/download/VoiceFreeCalling-Setup.exe), installs with a desktop shortcut; unsigned, so SmartScreen will ask |
+| Developers | `npm install`, `npm test`, `npm start` (web), `npm run desktop`, `npm run android:sync` then `cd android && ./gradlew assembleRelease` |
 
-- Run: `npm start`, then open http://127.0.0.1:8080 in Chrome or Edge.
-- Test: `npm test` (pure logic in `src/phrases.js`).
-- Not yet built: Android telecom integration, on-device Indic ASR/TTS voices, missed-call reply. The phone app is the real target; this page is the first working piece of the speech and phrase logic.
+## What it does
+
+The interface adapts to the person. Choose every profile that fits: **I type to talk**, **I talk with pictures**, **I am Deaf**, **I hear a little**, **limited hand movement** (one-switch scanning), **low vision** (high contrast), **I want it simple** (guided 3-step calls).
+
+- Typed or tapped replies spoken in English, Hindi, Marathi, Kannada, Tamil, Telugu and Bengali, with word and whole-phrase prediction that learns your words.
+- An opening message, so the other person waits; an automatic "please wait, my reply is being typed" while you type.
+- Live captions with a "Your turn" banner, flash and vibration. Offline captions on Windows (Vosk).
+- Phone menus heard in captions ("press 1 for balance") become tappable keys. Contacts can pre-dial menu keys.
+- Transcripts saved on the device, a missed-call text reply, and on-device metrics against the success bar, with A/B study mode.
+
+| | | | |
+|---|---|---|---|
+| ![Welcome](docs/screenshots/01-welcome.png) | ![Profiles](docs/screenshots/02-profiles.png) | ![Home](docs/screenshots/03-home.png) | ![Typing](docs/screenshots/04-call-typing.png) |
+| ![Pictures in Hindi](docs/screenshots/05-call-pictures-hindi.png) | ![Deaf + low vision](docs/screenshots/06-call-deaf-lowvision.png) | ![Hard of hearing, light](docs/screenshots/07-call-hard-of-hearing-light.png) | ![Simple guided](docs/screenshots/08-call-simple-guided.png) |
+| ![Motor scanning](docs/screenshots/09-call-motor-scanning.png) | ![Insights](docs/screenshots/10-insights.png) | ![Settings](docs/screenshots/11-settings.png) | |
+
+![Desktop call](docs/screenshots/12-desktop-call.png)
+
+Docs: [architecture](docs/architecture.md) · [design system and profiles](docs/design-system.md) · [metrics and A/B protocol](docs/metrics.md) · [landscape and gap analysis](docs/research/landscape.md) · [translations](docs/translations.md)
+
+**Honest limits.** Android lets ordinary apps neither hear nor inject audio into a cellular call. Replies go out through the speakerphone. For captions during a call, use the phone's Live Caption or run this app on a second device (the Windows app) next to the phone on speaker. Indic translations are drafts awaiting native review. Not tested with users yet.
 
 ## Who it is for
 

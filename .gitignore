@@ -1,0 +1,13 @@
+node_modules/
+dist/
+app/vendor/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/www/
+android/local.properties
+android/.idea/
+*.iml
+*.jks
+*.keystore
+.claude/settings.local.json

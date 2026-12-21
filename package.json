@@ -1,11 +1,60 @@
 {
   "name": "voice-free-calling",
-  "version": "0.1.0",
-  "description": "Call helper: typed or tapped replies spoken aloud, quick phrases, live captions. Part of the Open-Source Arena.",
-  "private": true,
+  "productName": "Voice-Free Calling",
+  "version": "0.2.0",
+  "description": "Hold ordinary phone calls without your voice: typed or tapped replies spoken in Indian languages, live captions, IVR help. Adaptive layouts for non-speaking, Deaf, hard of hearing, motor, low-vision and cognitive needs.",
+  "author": "Tarun KM",
   "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "homepage": "https://github.com/tarun-km/voice-free-calling",
   "scripts": {
     "test": "node --test test/",
-    "start": "node -e \"require('http').createServer((q,s)=>{const f=q.url==='/'?'index.html':q.url.slice(1);require('fs').readFile(require('path').join(__dirname,f),(e,d)=>{if(e){s.writeHead(404);return s.end();}s.writeHead(200,{'Content-Type':f.endsWith('.js')?'text/javascript':f.endsWith('.css')?'text/css':'text/html'});s.end(d);});}).listen(8080,'127.0.0.1',()=>console.log('http://127.0.0.1:8080'))\""
+    "start": "node scripts/serve.mjs",
+    "vendor": "node scripts/vendor.mjs",
+    "desktop": "electron .",
+    "dist:win": "node scripts/vendor.mjs && electron-builder --win nsis --publish never",
+    "android:sync": "node scripts/sync-android.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "build": {
+    "appId": "dev.tarunkm.voicefreecalling",
+    "productName": "Voice-Free Calling",
+    "directories": {
+      "output": "dist",
+      "buildResources": "desktop/build"
+    },
+    "files": [
+      "desktop/**/*",
+      "!desktop/build/**/*",
+      "app/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "desktop/winrt-tts.ps1"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "desktop/build/icon.png",
+      "artifactName": "VoiceFreeCalling-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Voice-Free Calling",
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "VoiceFreeCalling-Setup-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "@fontsource-variable/urbanist": "^5.3.1",
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0",
+    "vosk-browser": "^0.0.8"
   }
 }

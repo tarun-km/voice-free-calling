@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="vfc_black">#FF000000</color>
+    <color name="vfc_lime">#FFE1FF01</color>
+    <style name="Theme.VoiceFreeCalling" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/vfc_black</item>
+        <item name="android:statusBarColor">@color/vfc_black</item>
+        <item name="android:navigationBarColor">@color/vfc_black</item>
+        <item name="android:colorAccent">@color/vfc_lime</item>
+    </style>
+</resources>
