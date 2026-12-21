@@ -19,6 +19,14 @@ Status: **Build**: a real gap remains, and this project designs and builds the a
 | Estimated effort for v1 | M |
 | Problems backed by published sources | 2 of 5 (3 citations) |
 
+## First slice (running now)
+
+A dependency-free web page covering the v1 core job: typed or tapped replies spoken aloud, quick phrases for bank, doctor and delivery, a pre-call script card, and live captions when the browser supports speech recognition.
+
+- Run: `npm start`, then open http://127.0.0.1:8080 in Chrome or Edge.
+- Test: `npm test` (pure logic in `src/phrases.js`).
+- Not yet built: Android telecom integration, on-device Indic ASR/TTS voices, missed-call reply. The phone app is the real target; this page is the first working piece of the speech and phrase logic.
+
 ## Who it is for
 
 A non-speaking adult in Bengaluru who needs to talk to a bank or clinic and currently depends on a relative.

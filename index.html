@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice-Free Calling</title>
+<style>
+  :root { --bg:#fff; --fg:#111; --accent:#0b5cad; --muted:#555; --line:#ccc; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 20px/1.4 system-ui, sans-serif; color:var(--fg); background:var(--bg); padding:16px; max-width:720px; margin-inline:auto; }
+  h1 { font-size:1.5rem; margin:.2rem 0 .6rem; }
+  h2 { font-size:1.2rem; margin:1.2rem 0 .4rem; }
+  section { border-top:1px solid var(--line); padding-top:.4rem; }
+  label { display:block; margin:.4rem 0 .2rem; color:var(--muted); }
+  select, input, textarea, button { font:inherit; }
+  select, input, textarea { width:100%; padding:.6rem; border:2px solid var(--line); border-radius:8px; }
+  textarea { min-height:5rem; }
+  button { min-height:56px; min-width:56px; padding:.6rem 1rem; border:2px solid var(--accent); background:#fff; color:var(--accent); border-radius:10px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; }
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline:4px solid #f5a623; outline-offset:2px; }
+  .chips { display:flex; flex-wrap:wrap; gap:.5rem; }
+  .chips button { font-size:1rem; }
+  .row { display:flex; gap:.5rem; margin-top:.5rem; flex-wrap:wrap; }
+  .row > * { flex:1 1 auto; }
+  .captions { min-height:4rem; padding:.6rem; border:2px dashed var(--line); border-radius:8px; white-space:pre-wrap; }
+  .card { background:#f4f8fc; border-radius:10px; padding:.8rem; }
+  .status { color:var(--muted); font-size:.95rem; min-height:1.2em; }
+</style>
+</head>
+<body>
+<h1>Voice-Free Calling</h1>
+<p class="status" id="support"></p>
+
+<section>
+  <h2>1. Language and scenario</h2>
+  <label for="lang">Speech language</label>
+  <select id="lang">
+    <option value="en-IN">English (India)</option>
+    <option value="hi-IN">Hindi</option>
+    <option value="kn-IN">Kannada</option>
+    <option value="ta-IN">Tamil</option>
+    <option value="te-IN">Telugu</option>
+    <option value="bn-IN">Bengali</option>
+  </select>
+  <label for="scenario">Call type</label>
+  <select id="scenario"></select>
+</section>
+
+<section>
+  <h2>2. Say something</h2>
+  <textarea id="typed" placeholder="Type your reply here"></textarea>
+  <div class="row">
+    <button class="primary" id="speak">Speak</button>
+    <button id="stop">Stop</button>
+  </div>
+  <h2>Quick phrases</h2>
+  <div class="chips" id="chips"></div>
+</section>
+
+<section>
+  <h2>3. Other person (live captions)</h2>
+  <div class="row">
+    <button id="listen">Start captions</button>
+    <button id="stopListen">Stop captions</button>
+  </div>
+  <div class="captions" id="captions" aria-live="polite">Captions appear here.</div>
+  <p class="status" id="captionStatus"></p>
+</section>
+
+<section>
+  <h2>4. Pre-call script card</h2>
+  <label for="myName">Your name (optional)</label>
+  <input id="myName" placeholder="Your name">
+  <div class="card" id="script"></div>
+  <div class="row"><button id="copyScript">Copy script</button></div>
+</section>
+
+<script src="src/phrases.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
