@@ -82,6 +82,7 @@ h3 { font-size: calc(20px * var(--fs)); letter-spacing: -.015em; }
 .avatar { width: 52px; height: 52px; border-radius: 50%; background: var(--card); color: var(--on-card); display: grid; place-items: center; font-weight: 700; font-size: 21px; flex: none; }
 .row { display: flex; gap: 10px; align-items: center; }
 .wrap { flex-wrap: wrap; }
+.row.wrap > .grow { flex: 1 1 auto; }
 .spread { justify-content: space-between; }
 .grow { flex: 1 1 0; min-width: 0; }
 .stack { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); align-content: start; }
@@ -205,6 +206,10 @@ button.panel { width: 100%; align-content: space-between; }
 }
 
 /* ============================================================ onboarding */
+/* With very large text a pinned button would cover choices, so it comes after them instead. */
+.calm .screen .sticky-cta { position: static; }
+.calm .welcome { min-height: 0; padding-top: 96px; }
+.calm .welcome p { display: none; }
 .steps { display: flex; gap: 6px; }
 .steps i { width: 30px; height: 6px; border-radius: 3px; background: var(--surface3); }
 .steps i.on { background: var(--accent); }
@@ -316,7 +321,7 @@ button.panel { width: 100%; align-content: space-between; }
 .tray.guide { grid-template-rows: auto minmax(0, 1fr) auto; }
 .tray.guide .tile { min-height: calc(var(--target) * 1.7); }
 .calm .dock > .chips { flex-wrap: wrap; overflow: visible; }
-.calm .dock > .chips .chip { flex: 1 1 auto; justify-content: center; }
+.calm .dock > .chips .chip { flex: 1 1 auto; justify-content: center; max-width: 100%; white-space: normal; line-height: 1.2; text-align: center; }
 .say { display: flex; align-items: center; gap: 13px; width: 100%; min-height: calc(var(--target) + 4px); padding: 8px 18px 8px 8px; border-radius: 32px; background: var(--surface2); line-height: 1.24; font-weight: 540; transition: transform .16s var(--ease), background .2s; }
 .say .ic { width: 44px; height: 44px; border-radius: 50%; background: var(--surface3); display: grid; place-items: center; flex: none; }
 .say .ic .i { width: 20px; height: 20px; }

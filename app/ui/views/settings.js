@@ -26,7 +26,7 @@ export function render(app) {
       <button class="btn lime" data-scan data-action="st-test">${icon('volume')}${esc(t('testVoice'))}</button></section>
 
     <section class="panel graphite" data-scan-group><h2>${esc(t('callSection'))}</h2>
-      ${toggle('autoOpening', 'autoOpening')}${toggle('captionsOn', 'captionsAuto')}${toggle('holdFiller', 'holdFiller')}
+      ${toggle('autoOpening', 'autoOpening')}${toggle('captionsOn', 'captionsAuto')}<p class="hint">${esc(t('captionsCheck'))}</p>${toggle('holdFiller', 'holdFiller')}
       ${range('holdAfterSec', LABELS.holdAfterSec(t), 3, 30, 1)}${range('yourTurnAfterSec', LABELS.yourTurnAfterSec(t), 0.6, 5, 0.1)}</section>
 
     <section class="panel graphite" data-scan-group><h2>${esc(t('accessSection'))}</h2>

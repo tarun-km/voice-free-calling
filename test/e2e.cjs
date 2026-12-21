@@ -4,7 +4,6 @@
 // 2. Every profile and screen at three sizes: nothing overflows, every button is big enough and named.
 // 3. axe-core accessibility audit on every screen.
 const { app, BrowserWindow } = require('electron');
-const { spawn } = require('node:child_process');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 
@@ -33,8 +32,8 @@ const STUBS = `
 `;
 
 app.whenReady().then(async () => {
-  const server = spawn(process.env.NODE_BIN || 'node', [path.join(ROOT, 'scripts/serve.mjs')], { env: { ...process.env, PORT: '0' }, stdio: ['ignore', 'pipe', 'inherit'] });
-  const origin = await new Promise((r) => server.stdout.on('data', (d) => { const m = String(d).match(/http:\/\/\S+/); if (m) r(m[0]); }));
+  process.env.PORT = '0';
+  const origin = await (await import('../scripts/serve.mjs')).ready;
   const win = new BrowserWindow({ show: false, frame: false, width: 412, height: 892, useContentSize: true, webPreferences: { backgroundThrottling: false } });
   const wc = win.webContents;
   const errors = [];
@@ -132,7 +131,7 @@ app.whenReady().then(async () => {
   await okWhen(`one switch alone can answer "Yes" (group ${group}, button ${item})`, said('Yes.'));
 
   // ------------------------------------------------------------ 2 + 3. every screen, every profile
-  if (process.env.E2E_FAST) { server.kill(); return app.exit(failed ? 1 : 0); }
+  if (process.env.E2E_FAST) { return app.exit(failed ? 1 : 0); }
   const PROFILES = process.env.E2E_PROFILES ? process.env.E2E_PROFILES.split(';') : ['typing', 'pictures', 'deaf', 'hoh', 'motor', 'lowvision', 'simple', 'deaf,lowvision,motor'];
   const SIZES = [[360, 640], [412, 892], [1280, 800]];
   const SCREENS = ['&seed=1&name=Asha', '&route=talk&pre=1', '&route=talk', '&route=talk&guard=1&menu=1', '&route=talk&tray=phrases', '&route=talk&tray=keys', '&route=phrases', '&route=history&seed=1', '&route=insights&seed=1', '&route=settings', '&obstep=0', '&obstep=1', '&obstep=2'];
@@ -186,7 +185,6 @@ app.whenReady().then(async () => {
   ok('axe-core finds no WCAG 2.2 A/AA violations', !a11y.size, show(a11y));
   ok('no errors in the console', !errors.length, [...new Set(errors)].slice(0, 5).join('\n       '));
 
-  server.kill();
   win.destroy();
   log(failed ? `\n${failed} failed` : '\nall passed');
   app.exit(failed ? 1 : 0);

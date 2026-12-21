@@ -42,6 +42,7 @@ Choose everything that fits. The choices combine.
 ## What it cannot do
 
 - **Captions of a call on the same Android phone.** Android does not let apps listen to a phone call. Use the phone's own Live Caption if it has it, or put the phone next to a second device: the Windows app, the web app, or another phone. Your replies are still spoken either way.
+- **Perfect captions.** Expect wrong words, and ask people to repeat numbers. The small offline models in the Windows app are the weakest: [their makers measured](https://alphacephei.com/vosk/models) about 49% of words wrong on Indian English lectures, and 21 to 25% in Hindi. Phone and browser speech services usually do better but may send sound online.
 - **Talk inside the call.** Replies go out through the loudspeaker, so sound quality depends on the phone and the room. This still needs testing on real budget phones.
 - **Every language equally.** Offline captions on Windows cover English and Hindi so far. Voices come from your device, and some need installing. Every translation is a draft that needs a native speaker.
 - **Emergencies.** Use the 112 India app.
@@ -50,7 +51,7 @@ Choose everything that fits. The choices combine.
 
 `npm install`, then `npm start` (web), `npm run desktop` (Windows), `npm test` and `npm run test:e2e`. For Android: `npm run android:sync`, then `cd android && ./gradlew assembleRelease`.
 
-[Architecture](docs/architecture.md) · [Design system](docs/design-system.md) · [Metrics and study protocol](docs/metrics.md) · [Landscape and gap analysis](docs/research/landscape.md) · [Translations](docs/translations.md)
+[Architecture](docs/architecture.md) · [Design system](docs/design-system.md) · [Metrics and study protocol](docs/metrics.md) · [Landscape and gap analysis](docs/research/landscape.md) · [Translations](docs/translations.md) · [Third-party work](THIRD_PARTY.md)
 
 ---
 

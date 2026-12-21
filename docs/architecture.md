@@ -49,6 +49,13 @@ These come from `docs/research/landscape.md` §6 and decide the design:
 2. **An ordinary Android app cannot inject audio or keypad tones into a call.** Spoken replies go out acoustically through the speakerphone. For known phone menus, a contact can carry menu keys; they are appended to the dialled number with pauses (`18004253800,,1,2`), which the dialer sends after connecting. The DTMF keypad plays tones aloud for the companion-device setup and shows which key to press.
 3. **Android WebView has no `speechSynthesis`**, and Electron's `SpeechRecognition` fails, so both shells carry native engines behind the bridge.
 
+## Caption accuracy
+
+The Windows models are small so they run on ordinary laptops. Published word error rates
+([alphacephei.com/vosk/models](https://alphacephei.com/vosk/models)): `small-en-in-0.4` 49% (NPTEL lectures),
+`small-hi-0.22` 21% (IITM) and 25% (MUCS). None of these is phone audio through a loudspeaker, which we have
+not measured. A better open model for Indian English is the most valuable single upgrade to this app.
+
 ## Data flow in a call
 
 ```mermaid

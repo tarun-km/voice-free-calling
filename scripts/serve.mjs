@@ -5,13 +5,15 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('../app/', import.meta.url)));
-const PORT = Number(process.env.PORT || 8080);
+const PORT = Number(process.env.PORT ?? 8080);
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png',
   '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.gz': 'application/gzip',
 };
 
+/** Resolves to the origin once listening (used by the end-to-end test). */
+export const ready = new Promise((resolve) => {
 http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, 'http://x');
@@ -43,4 +45,9 @@ http.createServer(async (req, res) => {
     res.writeHead(404);
     res.end('Not found');
   }
-}).listen(PORT, '127.0.0.1', function () { console.log(`Voice-Free Calling: http://127.0.0.1:${this.address().port}`); });
+}).listen(PORT, '127.0.0.1', function () {
+  const origin = `http://127.0.0.1:${this.address().port}`;
+  console.log(`Voice-Free Calling: ${origin}`);
+  resolve(origin);
+});
+});

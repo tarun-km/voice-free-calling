@@ -63,6 +63,7 @@ const STR = {
   replyTime: ['How long people wait for you', 'लोग आपके जवाब का कितना इंतज़ार करते हैं'], repliesEmpty: ['Your reply times appear after a few captioned conversations.', 'कैप्शन वाली कुछ बातचीत के बाद यहाँ दिखेगा।'], within10: ['Striped bars took over 10 seconds.', 'धारीदार पट्टियाँ 10 सेकंड से ज़्यादा की हैं।'],
   ksr: ['Typing saved', 'टाइपिंग बची'], wpm: ['Words a minute', 'शब्द प्रति मिनट'], fillers: ['Asked to wait', 'रुकने को कहा'], ivrPresses: ['Menu keys', 'मेन्यू बटन'], repeats: ['Asked to repeat', 'दोहराने को कहा'],
   sources: ['How you reply', 'आप कैसे जवाब देते हैं'], srcTyped: ['Typed', 'लिखकर'], srcSuggestion: ['Suggested', 'सुझाव से'], srcPhrase: ['Phrases', 'वाक्यों से'], srcSymbol: ['Pictures', 'चित्रों से'],
+  captionsCheck: ['Captions can be wrong. Check numbers, dates and names by asking again.', 'कैप्शन ग़लत हो सकते हैं। नंबर, तारीख और नाम दोबारा पूछकर पक्का कीजिए।'],
   accessCheck: ['Accessibility check', 'सुलभता जाँच'], research: ['Research mode', 'रिसर्च मोड'], studyHint: ['For studies with a trainer. This device keeps one version of each feature, so results can be compared.', 'ट्रेनर के साथ अध्ययन के लिए। यह डिवाइस हर सुविधा का एक ही रूप रखता है, ताकि नतीजों की तुलना हो सके।'],
   exportData: ['Export numbers', 'आँकड़े निर्यात करें'], resetData: ['Clear numbers', 'आँकड़े मिटाएँ'],
   // settings

@@ -19,6 +19,18 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
 
+  # A simulated call, every screen in every profile, and an accessibility audit.
+  end-to-end:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run test:e2e
+
   android:
     runs-on: ubuntu-latest
     steps:

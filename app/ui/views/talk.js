@@ -212,7 +212,7 @@ function paintCaptions(app, { force = false } = {}) {
   let html = list.map(line).join('');
   if (S.interim) html += `<p class="said them now live ${isIndic(S.interim) ? 'indic' : ''}">${esc(S.interim)}</p>`;
   if (!html || (S.note && !list.length)) {
-    html = `<div class="empty">${icon(S.captionsOn && !S.note ? 'captions' : 'captionsOff')}<p>${esc(S.note || (S.captionsOn ? app.t('captionsEmpty') : app.t('captionsOff')))}</p>
+    html = `<div class="empty">${icon(S.captionsOn && !S.note ? 'captions' : 'captionsOff')}<p>${esc(S.note || (S.captionsOn ? `${app.t('captionsEmpty')} ${app.t('captionsCheck')}` : app.t('captionsOff')))}</p>
       ${S.noteAction === 'download' ? `<button class="btn lime" data-action="t-download">${icon('download')}${esc(app.t('downloadModel', { size: S.modelSize || '40 MB' }))}</button>` : ''}</div>${html}`;
   } else if (S.note) html += `<p class="said note">${esc(S.note)}</p>`;
   el.innerHTML = html;

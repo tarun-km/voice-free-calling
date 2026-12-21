@@ -38,7 +38,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp dist/VoiceFreeCalling-Setup-*.exe dist/VoiceFreeCalling-Setup.exe
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Voice-Free Calling $TAG" --notes "See README for what is in this release." --prerelease
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Voice-Free Calling $TAG" --notes "See the README for what this does and what it cannot do."
           gh release upload "$TAG" dist/VoiceFreeCalling-Setup.exe --clobber
 
   android:
@@ -84,5 +84,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk VoiceFreeCalling.apk
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Voice-Free Calling $TAG" --notes "See README." --prerelease
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Voice-Free Calling $TAG" --notes "See the README for what this does and what it cannot do."
           gh release upload "$TAG" VoiceFreeCalling.apk --clobber
