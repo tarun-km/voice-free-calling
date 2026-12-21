@@ -23,8 +23,8 @@ Status: **Build**: a real gap remains, and this project designs and builds the a
 
 | Platform | Get it |
 |---|---|
-| Android (8.0+) | [VoiceFreeCalling.apk](https://github.com/tarun-km/voice-free-calling/releases/latest/download/VoiceFreeCalling.apk), sideload; no internet permission |
-| Windows 10/11 | [VoiceFreeCalling-Setup.exe](https://github.com/tarun-km/voice-free-calling/releases/latest/download/VoiceFreeCalling-Setup.exe), installs with a desktop shortcut; unsigned, so SmartScreen will ask |
+| Android (8.0+) | [VoiceFreeCalling.apk](https://github.com/tarun-km/voice-free-calling/releases/download/v0.2.0/VoiceFreeCalling.apk), sideload; no internet permission |
+| Windows 10/11 | [VoiceFreeCalling-Setup.exe](https://github.com/tarun-km/voice-free-calling/releases/download/v0.2.0/VoiceFreeCalling-Setup.exe), installs with a desktop shortcut; unsigned, so SmartScreen will ask |
 | Developers | `npm install`, `npm test`, `npm start` (web), `npm run desktop`, `npm run android:sync` then `cd android && ./gradlew assembleRelease` |
 
 ## What it does

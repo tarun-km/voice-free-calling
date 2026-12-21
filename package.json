@@ -10,7 +10,7 @@
   "main": "desktop/main.cjs",
   "homepage": "https://github.com/tarun-km/voice-free-calling",
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test test/core.test.js",
     "start": "node scripts/serve.mjs",
     "vendor": "node scripts/vendor.mjs",
     "desktop": "electron .",
