@@ -22,7 +22,7 @@ export function browser() {
 export function shot(url, out, width, height, scale = 2, transparent = false) {
   execFileSync(browser(), [
     '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--mute-audio',
-    `--force-device-scale-factor=${scale}`, `--window-size=${width},${height}`, '--virtual-time-budget=4000',
+    `--force-device-scale-factor=${scale}`, `--window-size=${width},${height}`, '--virtual-time-budget=6000',
     ...(transparent ? ['--default-background-color=00000000'] : []),
     `--screenshot=${resolve(out)}`, url,
   ], { stdio: 'ignore', timeout: 60000 });

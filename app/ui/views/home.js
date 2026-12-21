@@ -28,7 +28,7 @@ export function render(app) {
     ${state.history.length ? `<div class="list" data-scan-group>${state.history.slice(0, 3).map((h) => historyRow(app, h)).join('')}</div>` : `<p class="muted">${esc(t('noHistory'))}</p>`}</section>`;
 
   if (cfg.calm) {
-    return `<main class="screen enter">${app.bar()}${greet}
+    return `<main class="screen">${app.bar()}${greet}
       <section class="stack tight" data-scan-group>
         ${state.contacts.slice(0, cfg.guided ? 4 : 8).map((c) => `<button class="big-action" data-scan data-action="home-contact" data-id="${c.id}">${icon(TOPIC_ICON[c.scenario] || 'user')}<span class="grow">${esc(c.name)}</span></button>`).join('')}
         <button class="big-action lime" data-scan data-action="home-call">${icon('phone')}<span class="grow">${esc(t('startCall'))}</span></button>
@@ -38,7 +38,7 @@ export function render(app) {
       </section>${recent}</main>`;
   }
 
-  return `<main class="screen home enter">${app.bar()}${greet}
+  return `<main class="screen home">${app.bar()}${greet}
     <div class="stack tight">
       <section class="panel lime on-lime">
         <div class="row spread"><h2>${esc(t('startCall'))}</h2><button class="go" data-scan data-action="home-call" aria-label="${esc(t('startCall'))}">${icon('arrow')}</button></div>
@@ -47,7 +47,7 @@ export function render(app) {
             <span class="tag">${esc(c.name)}</span><span class="face"><span class="disc ${i % 2 ? 'dots' : 'stripes ringed'}"></span><span class="core">${icon(TOPIC_ICON[c.scenario] || 'user')}</span></span></button>`).join('')}
           <button class="orb add" data-scan data-action="home-edit"><span class="tag">${esc(t('addContact'))}</span><span class="face"><span class="disc"></span><span class="core">${icon('plus')}</span></span></button>
         </div>
-        <button class="stats" data-scan data-action="nav" data-to="insights" aria-label="${esc(t('insightsTitle'))}">
+        <button class="stats" data-scan data-action="nav" data-to="insights">
           <span><span>${esc(t('calls'))}</span><b class="num">${m.sessions}</b></span>
           <span><span>${esc(t('completed'))}</span><b class="num">${pct(m.completionRate)}${m.completionRate == null ? '' : '<small>%</small>'}</b></span>
           <span><span>${esc(t('medianReply'))}</span><b class="num">${seconds(m.medianReplyMs)}${m.medianReplyMs == null ? '' : '<small>s</small>'}</b></span>

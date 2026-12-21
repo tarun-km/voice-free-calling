@@ -1,10 +1,62 @@
 # Voice-Free Calling
 
-> A call helper that lets non-speaking people make and receive ordinary phone calls in their language with typed or board-selected speech and live captions.
+**Hold an ordinary phone call without your voice.** Type or tap, and your phone speaks for you in English, Hindi, Marathi, Kannada, Tamil, Telugu or Bengali. What the other person says appears in writing, big and clear.
+
+![Four screens of Voice-Free Calling: choosing who to call, live captions while the other person talks, typing a reply with suggestions, and picture buttons in Hindi](docs/screenshots/00-banner.png)
+
+### Get it
+
+| | |
+|---|---|
+| **Android** 8 or newer | [**Download the APK**](https://github.com/tarun-km/voice-free-calling/releases/latest/download/VoiceFreeCalling.apk) (under 1 MB). Open it and allow installing from your browser. |
+| **Windows** 10 or 11 | [**Download the installer**](https://github.com/tarun-km/voice-free-calling/releases/latest/download/VoiceFreeCalling-Setup.exe). Adds a desktop shortcut. Windows will warn that the publisher is unknown: choose *More info*, then *Run anyway*. |
+| **Any browser** | [**Open the web app**](https://tarun-km.github.io/voice-free-calling/). Works offline after the first visit. Captions need Chrome or Edge. |
+
+Free, open source, no account, no ads. This is an early beta: it has been tested by machines, not yet by the people it is for. [Tell us what gets in your way](https://github.com/tarun-km/voice-free-calling/issues).
+
+## How a call works
+
+1. **Pick who to call.** Put the call on speaker.
+2. **When someone answers, tap once.** The app introduces you: *"Hello, this call is from Asha. The caller cannot speak, so this phone reads out typed replies..."*
+3. **Read and reply.** The newest thing they said is the biggest thing on the screen. When they stop, the screen turns lime: your turn.
+4. **Take your time.** If your reply takes a while, the app asks them to wait, so they do not hang up.
+
+| ![Their words appear live](docs/screenshots/05-they-are-talking.png) | ![Your turn, with a whole-sentence suggestion](docs/screenshots/04-your-turn.png) | ![A recorded menu becomes keys](docs/screenshots/08-recorded-menu.png) | ![A warning when someone asks for an OTP](docs/screenshots/07-fraud-guard.png) |
+|---|---|---|---|
+| They talk, you read | Your turn, with whole-sentence suggestions | "Press 1 for..." becomes keys | Asked for an OTP? One tap refuses |
+
+## It changes to fit you
+
+Choose everything that fits. The choices combine.
+
+| ![Choosing what fits you](docs/screenshots/02-what-fits-you.png) | ![Picture buttons in Hindi](docs/screenshots/06-pictures-hindi.png) | ![Low vision and Deaf together](docs/screenshots/09-low-vision.png) | ![One switch scanning](docs/screenshots/10-one-switch.png) |
+|---|---|---|---|
+| **What fits you?** Mix and match | **Pictures** that speak when tapped | **Low vision + Deaf:** high contrast, huge captions | **Limited hand movement:** big buttons, or one switch for everything |
+| ![Step by step](docs/screenshots/11-step-by-step.png) | ![Light colours, hard of hearing](docs/screenshots/12-light.png) | ![Before the call](docs/screenshots/13-before-the-call.png) | ![Is it working?](docs/screenshots/14-is-it-working.png) |
+| **Simple:** one step at a time | **Hard of hearing:** captions first, your own voice | **Before the call:** clear steps, no surprises | **Is it working?** Measured on your device only |
+
+![The Windows app during a call](docs/screenshots/15-desktop-call.png)
+
+**Also in the box:** your name, address and date of birth as one-tap answers · card and phone numbers read digit by digit · your own phrases · suggestions that learn your words · a one-tap text reply to missed calls · saved conversations · face-to-face mode for counters and clinics.
+
+## What it cannot do
+
+- **Captions of a call on the same Android phone.** Android does not let apps listen to a phone call. Use the phone's own Live Caption if it has it, or put the phone next to a second device: the Windows app, the web app, or another phone. Your replies are still spoken either way.
+- **Talk inside the call.** Replies go out through the loudspeaker, so sound quality depends on the phone and the room. This still needs testing on real budget phones.
+- **Every language equally.** Offline captions on Windows cover English and Hindi so far. Voices come from your device, and some need installing. Every translation is a draft that needs a native speaker.
+- **Emergencies.** Use the 112 India app.
+
+## For developers
+
+`npm install`, then `npm start` (web), `npm run desktop` (Windows), `npm test` and `npm run test:e2e`. For Android: `npm run android:sync`, then `cd android && ./gradlew assembleRelease`.
+
+[Architecture](docs/architecture.md) · [Design system](docs/design-system.md) · [Metrics and study protocol](docs/metrics.md) · [Landscape and gap analysis](docs/research/landscape.md) · [Translations](docs/translations.md)
+
+---
+
+# The research behind it
 
 Part of the **[Open-Source Arena](https://github.com/tarun-km/opensource-arena)**: free, open-source tools that help disabled people live independently. Read [why this exists](ABOUT.md).
-
-Status: **Build**: a real gap remains, and this project designs and builds the answer.
 
 ## At a glance
 
@@ -18,36 +70,6 @@ Status: **Build**: a real gap remains, and this project designs and builds the a
 | India-specific problems | 2 of 5 |
 | Estimated effort for v1 | M |
 | Problems backed by published sources | 2 of 5 (3 citations) |
-
-## Download (v0.2.0, pre-release)
-
-| Platform | Get it |
-|---|---|
-| Android (8.0+) | [VoiceFreeCalling.apk](https://github.com/tarun-km/voice-free-calling/releases/download/v0.2.0/VoiceFreeCalling.apk), sideload; no internet permission |
-| Windows 10/11 | [VoiceFreeCalling-Setup.exe](https://github.com/tarun-km/voice-free-calling/releases/download/v0.2.0/VoiceFreeCalling-Setup.exe), installs with a desktop shortcut; unsigned, so SmartScreen will ask |
-| Developers | `npm install`, `npm test`, `npm start` (web), `npm run desktop`, `npm run android:sync` then `cd android && ./gradlew assembleRelease` |
-
-## What it does
-
-The interface adapts to the person. Choose every profile that fits: **I type to talk**, **I talk with pictures**, **I am Deaf**, **I hear a little**, **limited hand movement** (one-switch scanning), **low vision** (high contrast), **I want it simple** (guided 3-step calls).
-
-- Typed or tapped replies spoken in English, Hindi, Marathi, Kannada, Tamil, Telugu and Bengali, with word and whole-phrase prediction that learns your words.
-- An opening message, so the other person waits; an automatic "please wait, my reply is being typed" while you type.
-- Live captions with a "Your turn" banner, flash and vibration. Offline captions on Windows (Vosk).
-- Phone menus heard in captions ("press 1 for balance") become tappable keys. Contacts can pre-dial menu keys.
-- Transcripts saved on the device, a missed-call text reply, and on-device metrics against the success bar, with A/B study mode.
-
-| | | | |
-|---|---|---|---|
-| ![Welcome](docs/screenshots/01-welcome.png) | ![Profiles](docs/screenshots/02-profiles.png) | ![Home](docs/screenshots/03-home.png) | ![Typing](docs/screenshots/04-call-typing.png) |
-| ![Pictures in Hindi](docs/screenshots/05-call-pictures-hindi.png) | ![Deaf + low vision](docs/screenshots/06-call-deaf-lowvision.png) | ![Hard of hearing, light](docs/screenshots/07-call-hard-of-hearing-light.png) | ![Simple guided](docs/screenshots/08-call-simple-guided.png) |
-| ![Motor scanning](docs/screenshots/09-call-motor-scanning.png) | ![Insights](docs/screenshots/10-insights.png) | ![Settings](docs/screenshots/11-settings.png) | |
-
-![Desktop call](docs/screenshots/12-desktop-call.png)
-
-Docs: [architecture](docs/architecture.md) · [design system and profiles](docs/design-system.md) · [metrics and A/B protocol](docs/metrics.md) · [landscape and gap analysis](docs/research/landscape.md) · [translations](docs/translations.md)
-
-**Honest limits.** Android lets ordinary apps neither hear nor inject audio into a cellular call. Replies go out through the speakerphone. For captions during a call, use the phone's Live Caption or run this app on a second device (the Windows app) next to the phone on speaker. Indic translations are drafts awaiting native review. Not tested with users yet.
 
 ## Who it is for
 
@@ -171,7 +193,7 @@ Everyone is welcome: fork this repo, create your own branch, and send a pull req
 
 ## Disclaimer
 
-This project is at the research and design stage. The problem statements were researched with AI-assisted web research; unsourced entries and verdicts about existing tools are researcher judgement and may be wrong. It is not a medical device or an emergency service, and nothing here should be relied on for health or safety until it has been tested with real users and qualified professionals. Product names mentioned belong to their owners. Full disclaimer: [ABOUT.md](ABOUT.md#disclaimer-these-projects-belong-to-everyone).
+This project is an early beta that has not been tested with users. The problem statements were researched with AI-assisted web research; unsourced entries and verdicts about existing tools are researcher judgement and may be wrong. It is not a medical device or an emergency service, and nothing here should be relied on for health or safety until it has been tested with real users and qualified professionals. Product names mentioned belong to their owners. Full disclaimer: [ABOUT.md](ABOUT.md#disclaimer-these-projects-belong-to-everyone).
 
 ## Licence
 

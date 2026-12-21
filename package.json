@@ -11,6 +11,7 @@
   "homepage": "https://github.com/tarun-km/voice-free-calling",
   "scripts": {
     "test": "node --test test/core.test.js",
+    "test:e2e": "electron test/e2e.cjs",
     "start": "node scripts/serve.mjs",
     "icons": "node scripts/icons.mjs",
     "vendor": "node scripts/vendor.mjs",
@@ -54,6 +55,7 @@
   },
   "devDependencies": {
     "@fontsource-variable/urbanist": "^5.3.1",
+    "axe-core": "^4.14.1",
     "electron": "45.8.2",
     "electron-builder": "^26.18.0",
     "lucide-static": "^1.94.0",

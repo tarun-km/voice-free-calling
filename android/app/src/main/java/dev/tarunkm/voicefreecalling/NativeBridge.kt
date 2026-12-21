@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.net.Uri
@@ -19,6 +20,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import org.json.JSONArray
@@ -35,7 +37,7 @@ import java.util.Locale
  * the sherpa-onnx or eSpeak NG TTS apps), so every Indian-language voice the phone has works here.
  * Captions use Android's SpeechRecognizer, preferring on-device recognition.
  */
-class NativeBridge(private val activity: Activity, private val web: WebView) : TextToSpeech.OnInitListener {
+class NativeBridge(private val activity: MainActivity, private val web: WebView) : TextToSpeech.OnInitListener {
 
     private val main = Handler(Looper.getMainLooper())
     private var tts: TextToSpeech? = TextToSpeech(activity, this)
@@ -183,7 +185,7 @@ class NativeBridge(private val activity: Activity, private val web: WebView) : T
                     SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT -> restartSoon(600)
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
                         listening = false
-                        emit(event("asr", "type" to "error", "error" to "Microphone permission was refused."))
+                        emit(event("asr", "type" to "error", "error" to "Captions need the microphone. Allow it in this app's settings, then turn captions on again."))
                     }
                     else -> {
                         emit(event("asr", "type" to "error", "error" to errorText(error)))
@@ -208,10 +210,10 @@ class NativeBridge(private val activity: Activity, private val web: WebView) : T
     }
 
     private fun errorText(code: Int) = when (code) {
-        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "The speech service needs a network or an offline language pack for this language."
-        SpeechRecognizer.ERROR_AUDIO -> "The microphone is busy. During a phone call Android lets only system apps hear the call."
-        SpeechRecognizer.ERROR_SERVER -> "The speech service had a problem."
-        else -> "Speech recognition error $code."
+        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Your phone needs the internet, or a downloaded speech pack, to write captions in this language."
+        SpeechRecognizer.ERROR_AUDIO -> "The microphone is in use. During a phone call, Android does not let apps listen."
+        SpeechRecognizer.ERROR_SERVER -> "Your phone's speech service had a problem. Trying again."
+        else -> "Captions stopped for a moment. Trying again."
     }
 
     // ------------------------------------------------------------------ calls, sharing, haptics
@@ -239,6 +241,21 @@ class NativeBridge(private val activity: Activity, private val web: WebView) : T
         if (Build.VERSION.SDK_INT < 31) {
             main.post { (activity.getSystemService(Activity.AUDIO_SERVICE) as AudioManager).isSpeakerphoneOn = on }
         }
+    }
+
+    /** Keep the screen on while a conversation is open. */
+    @JavascriptInterface
+    fun keepAwake(on: Boolean) {
+        main.post {
+            if (on) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    @JavascriptInterface
+    fun setChrome(color: String, light: Boolean) {
+        val c = runCatching { Color.parseColor(color) }.getOrNull() ?: return
+        main.post { activity.setChrome(c, light) }
     }
 
     @JavascriptInterface
@@ -288,7 +305,7 @@ class NativeBridge(private val activity: Activity, private val web: WebView) : T
         when (requestCode) {
             REQ_MIC -> if (granted) startRecognizer() else {
                 listening = false
-                emit(event("asr", "type" to "error", "error" to "Microphone permission was refused."))
+                emit(event("asr", "type" to "error", "error" to "Captions need the microphone. Allow it in this app's settings, then turn captions on again."))
             }
             REQ_CALL -> pendingCall?.let { n ->
                 pendingCall = null

@@ -21,6 +21,7 @@ const PHONE = [412, 892];
 const WIDE = [1440, 900];
 const T = '&route=talk&device=phone';
 const shots = [
+  ['00-banner', '', [2000, 1072]],
   ['01-welcome', '&obstep=0', PHONE],
   ['02-what-fits-you', '&obstep=1&profile=deaf,typing', PHONE],
   ['03-home', '&profile=typing&seed=1&name=Asha', PHONE],
@@ -43,8 +44,8 @@ const only = process.argv[2]; // npm run screenshots -- 04
 try {
   for (const [name, q, [w, h]] of shots.filter(([n]) => !only || n.startsWith(only))) {
     // Headless browsers enforce a minimum window width, so phone sizes render inside an exact-size iframe.
-    const url = w > 1000 ? `${base}${q}` : `${origin}/__frame?w=${w}&h=${h}&src=${encodeURIComponent(`/?demo=1${q}`)}`;
-    shot(url, `${out}/${name}.png`, w, h, w > 1000 ? 1 : 1.5);
+    const url = name === '00-banner' ? `${origin}/__banner` : w > 1000 ? `${base}${q}` : `${origin}/__frame?w=${w}&h=${h}&src=${encodeURIComponent(`/?demo=1${q}`)}`;
+    shot(url, `${out}/${name}.png`, w, h, w === 2000 ? 0.9 : w > 1000 ? 1 : 1.5);
     console.log(`docs/screenshots/${name}.png`);
   }
 } finally {

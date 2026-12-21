@@ -165,9 +165,9 @@ let current = null;
 app.go = (name, routeParams = {}) => {
   if (!VIEWS[name]) name = 'home';
   app.route = { name, params: routeParams };
-  const swap = () => { render(); window.scrollTo(0, 0); };
-  if (document.startViewTransition && !app.cfg.reduceMotion && !demo && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(swap);
-  else swap();
+  render();
+  root.firstElementChild?.classList.add('enter'); // only when the screen changes, not on every update
+  window.scrollTo(0, 0);
 };
 
 function render() {

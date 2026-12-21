@@ -240,7 +240,7 @@ function desktopIn() {
 // =============================================================================
 export function vibrate(ms = 200) {
   if (window.VFCNative?.vibrate) return window.VFCNative.vibrate(ms);
-  navigator.vibrate?.(ms);
+  if (navigator.userActivation?.hasBeenActive ?? true) navigator.vibrate?.(ms);
 }
 
 /** A phone (app or mobile browser), where the call may be happening on this same device. */

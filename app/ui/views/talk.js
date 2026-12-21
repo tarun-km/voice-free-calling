@@ -94,7 +94,7 @@ function precall(app) {
       <button class="round" data-scan data-action="t-cancel" aria-label="${esc(t('back'))}">${icon('back')}</button>
       <h2 class="grow">${esc(S.contact || t('startCall'))}</h2>
     </header>
-    <div class="body enter">
+    <div class="body">
       ${phone ? `<section class="panel graphite" data-scan-group><h3>${esc(t('whereCall'))}</h3>
         <div class="seg" role="radiogroup" aria-label="${esc(t('whereCall'))}">
           <button role="radio" data-scan data-action="t-device" data-v="this" aria-checked="${here}">${icon('mobile')}${esc(t('thisPhone'))}</button>
@@ -281,7 +281,7 @@ function paintAlerts(app) {
   const { t } = app;
   el.innerHTML = `${S.guard ? `<div class="guard" role="alert" data-scan-group><div class="row">${icon('alert')}<strong class="grow">${esc(t('guardTitle'))}</strong><button class="x" data-scan data-action="t-guard-x" aria-label="${esc(t('close'))}">${icon('x')}</button></div>
       <p>${esc(t('guardBody'))}</p><button class="btn black" data-scan data-action="t-phrase" data-id="b5">${icon('lock')}${esc(t('guardSay'))}</button></div>` : ''}
-    ${S.menu.length ? `<div class="ivr"><div class="row spread"><span>${esc(t('ivrTitle'))}</span><button class="x" data-action="t-menu-x" aria-label="${esc(t('close'))}">${icon('x')}</button></div>
+    ${S.menu.length && !S.guard ? `<div class="ivr"><div class="row spread"><span>${esc(t('ivrTitle'))}</span><button class="x" data-action="t-menu-x" aria-label="${esc(t('close'))}">${icon('x')}</button></div>
       <div class="keys" data-scan-group>${S.menu.map((o) => `<button class="key" data-scan data-action="t-key" data-d="${esc(o.digit)}"><b>${esc(o.digit)}</b><span>${esc(o.label)}</span></button>`).join('')}</div></div>` : ''}`.trim();
 }
 

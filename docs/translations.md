@@ -1,7 +1,7 @@
 # Translations
 
-All phrases are in `app/core/phrasebank.js`: 36 phrases in 6 scenarios, an opening script in two
-forms (non-speaking, hard of hearing), and a missed-call reply.
+All phrases are in `app/core/phrasebank.js`: 37 phrases in 6 topics, four "my details"
+sentences, an opening script in two forms (non-speaking, hard of hearing), and a missed-call reply.
 
 | Language | Status |
 |---|---|
@@ -26,5 +26,6 @@ To review a language, open a pull request that edits only that language's string
 description that you are a native speaker. The test suite checks that every phrase exists in every
 language.
 
-The interface itself is in English and Hindi (`app/ui/i18n.js`); other languages show English
+Short button labels are in `app/ui/labels.js` (English and Hindi; other languages show the full sentence).
+The interface itself is in English and Hindi (`app/ui/i18n.js`, Hindi also a draft); other languages show English
 interface text with phrases in the chosen language until interface translations arrive.

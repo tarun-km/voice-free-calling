@@ -13,8 +13,9 @@ flowchart TB
     PR[profiles: disability profiles → one layout config]
     PB[phrasebank + phrases: 7 languages, opening script, missed-call text]
     PD[predict: word + whole-phrase prediction, learns the user's words]
-    TT[turn: turn-taking, hold-the-line filler, echo guard, reply latency]
-    IV[ivr: spoken menus → tappable keys, DTMF table]
+    TT[turn: turn-taking, please-wait message, echo guard, reply time]
+    SF[safety: notices requests for OTP, PIN or CVV]
+    IV[ivr: spoken menus → tappable keys, keypad tones]
     MX[metrics + experiments: on-device outcomes, A/B arms]
     DS[design: tokens + WCAG contrast audit]
   end
@@ -80,7 +81,8 @@ sequenceDiagram
 
 | What | How |
 |---|---|
-| Core logic (29 tests) | `npm test` (Node's built-in runner, no dependencies) |
+| Core logic, interface text, icons, offline cache | `npm test` (Node's built-in runner, no dependencies) |
+| A whole call, every screen and profile, accessibility | `npm run test:e2e` (hidden Electron window, simulated caller, axe-core) |
 | Desktop app | `electron . --selftest [--selftest-wav=file.wav]`: renders the UI, checks the bridge, synthesises with a Windows voice, and transcribes the WAV offline with Vosk |
 | Android | `npm run android:sync` then `./gradlew assembleRelease`; installed and launched on an Android 16 emulator |
-| UI | Every view and profile rendered in a browser; screenshots regenerated with `npm run screenshots` |
+| README images | `npm run screenshots` renders the real app with sample data |

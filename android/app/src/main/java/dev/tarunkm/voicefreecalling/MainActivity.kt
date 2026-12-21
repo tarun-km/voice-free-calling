@@ -5,10 +5,14 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.window.OnBackInvokedDispatcher
 import java.io.IOException
 
@@ -19,13 +23,28 @@ import java.io.IOException
 class MainActivity : Activity() {
 
     private lateinit var web: WebView
+    private lateinit var frame: FrameLayout
     private lateinit var bridge: NativeBridge
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         web = WebView(this)
         web.setBackgroundColor(Color.BLACK)
-        setContentView(web)
+        // Android 15+ draws apps edge to edge. Keep the page clear of the status bar, the gesture bar,
+        // the camera cut-out and the keyboard, so the reply box always sits right above the keys.
+        frame = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            addView(web, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        }
+        setContentView(frame)
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false)
+            frame.setOnApplyWindowInsetsListener { v, insets ->
+                val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+                v.setPadding(i.left, i.top, i.right, i.bottom)
+                WindowInsets.CONSUMED
+            }
+        }
 
         web.settings.apply {
             javaScriptEnabled = true
@@ -62,6 +81,16 @@ class MainActivity : Activity() {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { handleBack() }
         }
         web.loadUrl("https://$HOST/index.html")
+    }
+
+    /** The colour behind the system bars, and dark icons on the light theme. Called from the page. */
+    fun setChrome(color: Int, light: Boolean) {
+        frame.setBackgroundColor(color)
+        web.setBackgroundColor(color)
+        if (Build.VERSION.SDK_INT >= 30) {
+            val bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (light) bars else 0, bars)
+        }
     }
 
     private fun handleBack() {
