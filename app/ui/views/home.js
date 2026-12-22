@@ -44,7 +44,7 @@ export function render(app) {
         <div class="row spread"><h2>${esc(t('startCall'))}</h2><button class="go" data-scan data-action="home-call" aria-label="${esc(t('startCall'))}">${icon('arrow')}</button></div>
         <div class="orbs" data-scan-group>
           ${state.contacts.map((c, i) => `<button class="orb" data-scan data-action="home-contact" data-id="${c.id}" aria-label="${esc(t('callWith'))}: ${esc(c.name)}">
-            <span class="tag">${esc(c.name)}</span><span class="face"><span class="disc ${i % 2 ? 'dots' : 'stripes ringed'}"></span><span class="core">${icon(TOPIC_ICON[c.scenario] || 'user')}</span></span></button>`).join('')}
+            <span class="tag">${esc(c.name)}</span><span class="face"><span class="disc ${i % 2 ? 'dots' : 'stripes'}">${i % 2 ? '' : '<i class="hub"></i>'}</span><span class="core">${icon(TOPIC_ICON[c.scenario] || 'user')}</span></span></button>`).join('')}
           <button class="orb add" data-scan data-action="home-edit"><span class="tag">${esc(t('addContact'))}</span><span class="face"><span class="disc"></span><span class="core">${icon('plus')}</span></span></button>
         </div>
         <button class="stats" data-scan data-action="nav" data-to="insights">

@@ -20,7 +20,18 @@
   --ease: cubic-bezier(.2, .8, .2, 1);
   --font: 'Urbanist', 'Noto Sans', 'Nirmala UI', 'Noto Sans Devanagari', 'Noto Sans Kannada', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Bengali', system-ui, sans-serif;
   color-scheme: dark;
+  /* Pattern tiles, as small images on purpose. Drawn as CSS gradients, these patterns froze the Android
+     app at launch in 6 of 8 trials on software graphics; without them, 0 of 12. */
+  --stripes-black: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAAI0lEQVR42mNkYGD4z4AdMDKQAJgYqARGDRo1aNSgUYMGi0EAf7kBJOrwU2YAAAAASUVORK5CYII=);
+  --dots-black: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAbCAYAAACN1PRVAAAA1ElEQVR42u2VQQqDMBBFX5R2J7RXKPQsvaN4FE/SlftuhOwEazc/ECSxJdpQqB8kMDPJn3F+JrBjxwLMyj3TtxIrgHJmK2XfFD7JAThrDflXVwRwBWrgDjy01rKzRYXugBvQq0fzr5d/FWEhMVwAq4MHYASeWgfZreJMKqHrQ+MRhSpz9ia1f07eR6DzKgmRuUo7xUev1LuSK+CkzWYhMaO46hMBxGBnwgjBF4pNIZv07wegVeZjJHaUv1V8mTJZsqox6z3LPkGyz8bNpv7Pvmc7/hAvKUFQBWdQ9Y8AAAAASUVORK5CYII=);
+  --stripes-white: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAAJElEQVR42mP8////fwbsgJGBBMDEQCUwatCoQaMGjRo0WAwCANE6BCFNiO0GAAAAAElFTkSuQmCC);
+  --dots-white: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAbCAYAAACN1PRVAAABJUlEQVR42u2WTWrDMBCFP8lNVw2kF+iikF6ld8pRfJZcI5ssu+3G4K4c5NfNM5jgn9p1TAsZEGPNPM0T0sxYQRJrSWRFuZMtIg8z1oTWt25FFk2UWrbMhPWSx5g5YAI2wLN1sj1biiw66B7IgRNwts5tTz+KJWloROt3SYW6pbC/je8cY0RB0quk0oErSUlSbV3ZXhoXhgjjSNYJOABPwMX31CRK9Pxi/8H40Buwpzc2RI++nxfPuzZXG/8BvAFVa/2kBNkCOy8OAycQjNv+JhtLoPAu+wq48RXGTyaTa6cCjh3F3JZk/9H4rHdja2bjn6mza8K9pFzSWdKndW77KJGk3tTv6o3NnW1cV1+usWs/U+vsJl0/zHjwrPI/m0Vwf/D8b7JvOo/6W05K0KQAAAAASUVORK5CYII=);
+  --stripes-lime: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAAJElEQVR42mN8+J/xPwN2wMhAAmBioBIYNWjUoFGDRg0aLAYBACJPAwVlzioZAAAAAElFTkSuQmCC);
+  --dots-lime: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAbCAYAAACN1PRVAAABRklEQVR42u2WPU7DQBCFv93FqRIBR6BIzRUoInGBSJyEJlfgBrkBR0BKwRUoaEAK4gQkSiqstWneSiPkOHbiREhkGss7P2/89s2u3WfpOJZ5jmgnsE7sbIccq6jyUGBeQNGsBQEWXdIYVDACGXCpZ9R66ArMq+gQmAKvwJueU63HJrXclqH26vwWeATOK2KWwB3wZOJbg3ntxxXwAvSBXJQ5+RKta+Aa+JCvaEtjKjgxQJkRitd7Lv9E8a7tniXV9YCRioQa8ZSK6ynP7SKQAXChZFfTmFPcYB81roCFOt80wMm3UHxrsETbNzCrGGZribaZ4sOmxv6MGgslzoGx5qlKjUv553VATYbaDvYQuAdudFx9Ac/AA/C+baCbgiV5pz3LROlatP72733qR0Nfrq+yMxbp+IopKu6zyIEvzxJO/yD/BewH7uVf4JqheewAAAAASUVORK5CYII=);
+  --stripes-text: var(--stripes-white); --dots-text: var(--dots-white);
+  --stripes-card: var(--stripes-black); --dots-card: var(--dots-black); --stripes-cardbg: var(--stripes-white);
 }
+[data-theme='light'] { --stripes-text: var(--stripes-black); --dots-text: var(--dots-black); --stripes-card: var(--stripes-white); --dots-card: var(--dots-white); --stripes-cardbg: var(--stripes-black); }
 [data-theme='light'] { color-scheme: light; }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -45,15 +56,13 @@ h3 { font-size: calc(20px * var(--fs)); letter-spacing: -.015em; }
 .scan-group-focus { outline: 4px dashed var(--accent) !important; outline-offset: 4px !important; border-radius: var(--r-lg); }
 
 /* ============================================================ patterned circles */
-/* No CSS masks here, on purpose: masking these patterns froze Android's software graphics. Rings and
-   fades are painted on top in the colour of the surface behind (--hole). */
 .disc { --hole: var(--accent); position: relative; border-radius: 50%; display: block; flex: none; aspect-ratio: 1; }
 .disc::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1px solid currentColor; opacity: .45; }
-.disc::after { content: ''; position: absolute; inset: 8%; border-radius: 50%; }
-.disc.stripes::after { background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 6px); opacity: .82; }
-.disc.stripes.ringed::after { background: radial-gradient(closest-side, var(--hole) 54%, transparent 55%), repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 6px); opacity: .9; }
-.disc.dots::after { background: linear-gradient(200deg, var(--hole) 12%, transparent 80%), radial-gradient(currentColor 1.7px, transparent 2.1px) 0 0 / 9px 9px; opacity: .85; }
-.disc.dots.plain::after { background: radial-gradient(currentColor 1.7px, transparent 2.1px) 0 0 / 9px 9px; }
+.disc::after { content: ''; position: absolute; inset: 8%; border-radius: 50%; opacity: .85; }
+.disc.stripes::after { background: var(--stripes-black) 0 0 / 6px 6px; }
+.disc.dots::after { background: linear-gradient(200deg, var(--hole) 12%, transparent 80%), var(--dots-black) 0 0 / 9px 9px; }
+.disc.dots.plain::after { background: var(--dots-black) 0 0 / 9px 9px; }
+.disc > .hub { position: absolute; inset: 27%; border-radius: 50%; background: var(--hole); z-index: 1; }
 
 /* The Lens: them (stripes) and you (halftone). Turn-taking you can see from across a room. */
 .lens { --l: 128px; position: relative; width: var(--l); height: calc(var(--l) * .62); flex: none; }
@@ -61,17 +70,20 @@ h3 { font-size: calc(20px * var(--fs)); letter-spacing: -.015em; }
 .lens i::before { content: ''; position: absolute; inset: 0; opacity: .5; }
 .lens .them { left: 0; }
 .lens .you { right: 0; }
-.lens .them::before { background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 6px); }
-.lens .you::before { background: radial-gradient(currentColor 1.7px, transparent 2.1px) 0 0 / 9px 9px; }
+.lens .them::before { background: var(--stripes-text) 0 0 / 6px 6px; }
+.lens .you::before { background: var(--dots-text) 0 0 / 9px 9px; }
 .lens .hold { right: -5px; top: -5px; width: calc(62% + 10px); border: 0; opacity: 0; background: conic-gradient(currentColor calc(var(--hold, 0) * 1turn), transparent 0); }
 .lens .hold::before { display: none; }
 [data-turn='theirs'] .lens .them { background: currentColor; animation: breathe 1.1s ease-in-out infinite; }
-[data-turn='theirs'] .lens .them::before { background: repeating-linear-gradient(90deg, var(--state-bg) 0 2px, transparent 2px 6px); opacity: .9; animation: slide .7s linear infinite; }
+[data-turn='theirs'] .lens .them::before { background-image: var(--stripes-cardbg); opacity: .9; animation: slide .7s linear infinite; }
+[data-turn='theirs'] .lens .you::before { background-image: var(--dots-card); }
+[data-turn='yours'] .lens .them::before { background-image: var(--stripes-black); }
 [data-turn='yours'] .lens .you { background: currentColor; transform: scale(1.06); }
-[data-turn='yours'] .lens .you::before { background: radial-gradient(var(--state-bg) 1.7px, transparent 2.1px) 0 0 / 9px 9px; opacity: 1; }
+[data-turn='yours'] .lens .you::before { background-image: var(--dots-lime); opacity: 1; }
 [data-turn='yours'] .lens .hold { opacity: 1; }
+[data-turn='speaking'] .lens .them::before { background-image: var(--stripes-lime); }
 [data-turn='speaking'] .lens .you { background: currentColor; animation: breathe .8s ease-in-out infinite; }
-[data-turn='speaking'] .lens .you::before { background: radial-gradient(var(--state-bg) 1.7px, transparent 2.1px) 0 0 / 9px 9px; opacity: 1; animation: drift 1s linear infinite; }
+[data-turn='speaking'] .lens .you::before { background-image: var(--dots-black); opacity: 1; animation: drift 1s linear infinite; }
 @keyframes breathe { 50% { transform: scale(1.12); } }
 @keyframes slide { to { background-position: 6px 0; } }
 @keyframes drift { to { background-position: 9px 9px; } }
@@ -368,17 +380,22 @@ button.panel { width: 100%; align-content: space-between; }
 
 /* ============================================================ insights */
 .dial { --p: 0; position: relative; width: min(100%, 250px); aspect-ratio: 1; margin: 20px auto 0; display: grid; place-items: center; }
-.dial::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(closest-side, var(--accent) 71%, transparent 71.5%), conic-gradient(#000 calc(var(--p) * 1%), transparent 0), repeating-linear-gradient(90deg, rgba(0, 0, 0, .36) 0 2px, transparent 2px 6px); }
+.dial::before, .dial::after { content: ''; position: absolute; inset: 0; border-radius: 50%; }
+.dial::before { background: var(--stripes-black) 0 0 / 6px 6px; opacity: .36; }
+.dial::after { background: radial-gradient(closest-side, var(--accent) 71%, transparent 71.5%), conic-gradient(#000 calc(var(--p) * 1%), transparent 0); }
+.dial .c { position: relative; z-index: 1; }
 .dial .goal { position: absolute; inset: 0; transform: rotate(288deg); }
 .dial .goal::before { content: ''; position: absolute; left: 50%; top: -17px; width: 10px; height: 10px; background: currentColor; margin-left: -5px; border-radius: 50%; }
 .dial .c { text-align: center; }
 .bars { display: flex; align-items: flex-end; gap: 5px; height: 128px; }
 .bars i { flex: 1; min-width: 0; border-radius: 7px; background: currentColor; min-height: 6px; }
-.bars i.slow { background: repeating-linear-gradient(0deg, currentColor 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 1.5px currentColor; }
+.bars i.slow { background: var(--stripes-card) 0 0 / 6px 6px; box-shadow: inset 0 0 0 1.5px currentColor; }
 .venn { display: flex; align-items: flex-end; justify-content: center; padding: 6px 0; }
 .venn figure { margin: 0 -9px; display: grid; justify-items: center; gap: 10px; text-align: center; }
 .venn figcaption { font-size: calc(14.5px * var(--fs)); font-weight: 600; line-height: 1.15; }
-.venn .disc { display: grid; place-items: center; }
+.venn .disc { display: grid; place-items: center; color: var(--text); }
+.venn .disc.stripes::after { background-image: var(--stripes-text); }
+.venn .disc.dots::after { background-image: var(--dots-text); }
 .venn .disc b { z-index: 1; background: var(--surface); border-radius: 20px; padding: 2px 9px; font-size: 19px; font-weight: 650; }
 details.panel summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 48px; }
 details.panel summary::-webkit-details-marker { display: none; }

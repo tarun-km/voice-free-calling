@@ -16,7 +16,7 @@ export function render(app) {
   const wrap = (body) => `<main class="screen" style="max-width:760px;padding-bottom:0">${bar}${body}</main>`;
 
   if (step === 0) {
-    return wrap(`<section class="panel lime on-lime welcome"><div class="art" aria-hidden="true"><span class="disc stripes ringed"></span><span class="disc dots plain"></span></div>
+    return wrap(`<section class="panel lime on-lime welcome"><div class="art" aria-hidden="true"><span class="disc stripes"><i class="hub"></i></span><span class="disc dots plain"></span></div>
         <h1 style="font-size:calc(clamp(44px,13vw,76px)*min(var(--fs),1.1));letter-spacing:-.045em;line-height:.98">${esc(t('welcomeTitle'))}<br>${esc(t('welcomeLime'))}</h1>
         <p style="max-width:34ch;font-size:calc(19px*var(--fs));font-weight:500">${esc(t('welcomeBody'))}</p></section>
       <section class="stack" data-scan-group><h3 id="ob-l">${esc(t('chooseLanguage'))}</h3>
