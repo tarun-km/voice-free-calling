@@ -343,3 +343,7 @@ test('the offline web app caches every file it needs', () => {
   for (const f of listed) assert.ok(existsSync(new URL(`../app/${f}`, import.meta.url)), f);
   for (const dir of ['core', 'ui', 'ui/views']) for (const f of readdirSync(new URL(`../app/${dir}/`, import.meta.url))) if (f.endsWith('.js')) assert.ok(listed.includes(`${dir}/${f}`), `${dir}/${f} is not cached`);
 });
+
+test('no CSS masks: they froze the Android app on its start screen', () => {
+  assert.doesNotMatch(read('app/styles/app.css').replace(/\/\*[\s\S]*?\*\//g, ''), /mask/);
+});

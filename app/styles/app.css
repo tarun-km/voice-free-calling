@@ -45,12 +45,15 @@ h3 { font-size: calc(20px * var(--fs)); letter-spacing: -.015em; }
 .scan-group-focus { outline: 4px dashed var(--accent) !important; outline-offset: 4px !important; border-radius: var(--r-lg); }
 
 /* ============================================================ patterned circles */
-.disc { position: relative; border-radius: 50%; display: block; flex: none; aspect-ratio: 1; }
+/* No CSS masks here, on purpose: masking these patterns froze Android's software graphics. Rings and
+   fades are painted on top in the colour of the surface behind (--hole). */
+.disc { --hole: var(--accent); position: relative; border-radius: 50%; display: block; flex: none; aspect-ratio: 1; }
 .disc::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1px solid currentColor; opacity: .45; }
 .disc::after { content: ''; position: absolute; inset: 8%; border-radius: 50%; }
 .disc.stripes::after { background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 6px); opacity: .82; }
-.disc.dots::after { background: radial-gradient(currentColor 1.7px, transparent 2.1px) 0 0 / 9px 9px; opacity: .8; -webkit-mask: linear-gradient(200deg, transparent 8%, #000 75%); mask: linear-gradient(200deg, transparent 8%, #000 75%); }
-.disc.ringed::after { -webkit-mask: radial-gradient(closest-side, transparent 54%, #000 55%); mask: radial-gradient(closest-side, transparent 54%, #000 55%); }
+.disc.stripes.ringed::after { background: radial-gradient(closest-side, var(--hole) 54%, transparent 55%), repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 6px); opacity: .9; }
+.disc.dots::after { background: linear-gradient(200deg, var(--hole) 12%, transparent 80%), radial-gradient(currentColor 1.7px, transparent 2.1px) 0 0 / 9px 9px; opacity: .85; }
+.disc.dots.plain::after { background: radial-gradient(currentColor 1.7px, transparent 2.1px) 0 0 / 9px 9px; }
 
 /* The Lens: them (stripes) and you (halftone). Turn-taking you can see from across a room. */
 .lens { --l: 128px; position: relative; width: var(--l); height: calc(var(--l) * .62); flex: none; }
@@ -60,7 +63,7 @@ h3 { font-size: calc(20px * var(--fs)); letter-spacing: -.015em; }
 .lens .you { right: 0; }
 .lens .them::before { background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 6px); }
 .lens .you::before { background: radial-gradient(currentColor 1.7px, transparent 2.1px) 0 0 / 9px 9px; }
-.lens .hold { right: -5px; top: -5px; width: calc(62% + 10px); border: 0; opacity: 0; background: conic-gradient(currentColor calc(var(--hold, 0) * 1turn), transparent 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); }
+.lens .hold { right: -5px; top: -5px; width: calc(62% + 10px); border: 0; opacity: 0; background: conic-gradient(currentColor calc(var(--hold, 0) * 1turn), transparent 0); }
 .lens .hold::before { display: none; }
 [data-turn='theirs'] .lens .them { background: currentColor; animation: breathe 1.1s ease-in-out infinite; }
 [data-turn='theirs'] .lens .them::before { background: repeating-linear-gradient(90deg, var(--state-bg) 0 2px, transparent 2px 6px); opacity: .9; animation: slide .7s linear infinite; }
@@ -365,9 +368,7 @@ button.panel { width: 100%; align-content: space-between; }
 
 /* ============================================================ insights */
 .dial { --p: 0; position: relative; width: min(100%, 250px); aspect-ratio: 1; margin: 20px auto 0; display: grid; place-items: center; }
-.dial::before, .dial::after { content: ''; position: absolute; inset: 0; border-radius: 50%; -webkit-mask: radial-gradient(closest-side, transparent 71%, #000 71.5%); mask: radial-gradient(closest-side, transparent 71%, #000 71.5%); }
-.dial::before { background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 6px); opacity: .36; }
-.dial::after { background: conic-gradient(currentColor calc(var(--p) * 1%), transparent 0); }
+.dial::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(closest-side, var(--accent) 71%, transparent 71.5%), conic-gradient(#000 calc(var(--p) * 1%), transparent 0), repeating-linear-gradient(90deg, rgba(0, 0, 0, .36) 0 2px, transparent 2px 6px); }
 .dial .goal { position: absolute; inset: 0; transform: rotate(288deg); }
 .dial .goal::before { content: ''; position: absolute; left: 50%; top: -17px; width: 10px; height: 10px; background: currentColor; margin-left: -5px; border-radius: 50%; }
 .dial .c { text-align: center; }

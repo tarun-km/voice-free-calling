@@ -30,4 +30,4 @@ export function duration(ms) {
 export const isIndic = (s) => /[\u0900-\u0DFF]/.test(s || '');
 
 /** The Lens: them (stripes) and you (halftone). State comes from the nearest [data-turn]. */
-export const lens = (extra = '') => `<span class="lens" aria-hidden="true"><i class="them"></i><i class="you"></i>${extra ? `<i class="${extra}"></i>` : ''}</span>`;
+export const lens = (extra = '') => `<span class="lens" aria-hidden="true"><i class="them"></i>${extra ? `<i class="${extra}"></i>` : ''}<i class="you"></i></span>`;

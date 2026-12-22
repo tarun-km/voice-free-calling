@@ -33,6 +33,7 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -58,7 +59,7 @@ jobs:
           target: google_apis
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: python3 scripts/android-smoke.py android/app/build/outputs/apk/release/app-release.apk smoke
+          script: python3 -u scripts/android-smoke.py android/app/build/outputs/apk/release/app-release.apk smoke
       - uses: actions/upload-artifact@v4
         if: always()
         with:

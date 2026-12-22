@@ -7,8 +7,12 @@ PKG = 'dev.tarunkm.voicefreecalling'
 os.makedirs(OUT, exist_ok=True)
 
 
-def adb(*a):
-    return subprocess.run(['adb', *a], capture_output=True).stdout
+def adb(*a, t=60):
+    try:
+        return subprocess.run(['adb', *a], capture_output=True, timeout=t).stdout
+    except subprocess.TimeoutExpired:
+        print('the device stopped answering:', ' '.join(a), flush=True)
+        sys.exit(1)
 
 
 def nodes():
@@ -24,7 +28,12 @@ def nodes():
 def find(label, cls=None, seconds=90):
     end = time.time() + seconds
     while time.time() < end:
-        for name, c, b in nodes():
+        seen = nodes()
+        if any("isn't responding" in n and 'Voice-Free' not in n for n, _, _ in seen):
+            for name, _, b in seen:
+                if name == 'Wait':
+                    adb('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
+        for name, c, b in seen:
             if label.lower() in name.lower() and (not cls or c == cls) and b[3] > b[1]:
                 return b
         time.sleep(1)
@@ -37,7 +46,7 @@ def find(label, cls=None, seconds=90):
 def tap(label, cls=None):
     b = find(label, cls)
     adb('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
-    print('tapped', label)
+    print('tapped', label, flush=True)
     time.sleep(1.5)
 
 
@@ -47,6 +56,7 @@ def shot(name):
 
 
 print(adb('install', '-r', APK).decode().strip())
+adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
 adb('shell', 'pm', 'clear', PKG)
 adb('shell', 'am', 'start', '-n', f'{PKG}/.MainActivity')
 top = find('Voice-Free Calling')[1]
