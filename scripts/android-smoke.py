@@ -65,7 +65,7 @@ assert top > 40, f'the header is under the status bar (top {top})'
 tap('Get started')
 shot('2-what-fits-you')
 tap('Next')
-tap('Your name', 'EditText')
+tap('', 'EditText')  # the only text box on this step
 adb('shell', 'input', 'text', 'Asha')
 time.sleep(2)
 shot('3-name-with-keyboard')
@@ -78,7 +78,7 @@ shot('5-before-the-call')
 tap('Someone answered')
 find('Phones do not let apps listen')
 time.sleep(2)
-tap('Type a reply', 'EditText')
+tap('', 'EditText')  # the reply box
 adb('shell', 'input', 'text', 'Hello')
 time.sleep(2)
 find('Speak', 'Button')
