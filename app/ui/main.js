@@ -35,7 +35,7 @@ const state = loadState();
 const params = new URLSearchParams(location.search);
 
 const app = {
-  version: '0.3.0',
+  version: '0.3.1',
   state,
   route: { name: 'home', params: {} },
   platform: platform(),

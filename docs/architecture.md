@@ -91,5 +91,5 @@ sequenceDiagram
 | Core logic, interface text, icons, offline cache | `npm test` (Node's built-in runner, no dependencies) |
 | A whole call, every screen and profile, accessibility | `npm run test:e2e` (hidden Electron window, simulated caller, axe-core) |
 | Desktop app | `electron . --selftest [--selftest-wav=file.wav]`: renders the UI, checks the bridge, synthesises with a Windows voice, and transcribes the WAV offline with Vosk |
-| Android | `npm run android:sync` then `./gradlew assembleRelease`; installed and launched on an Android 16 emulator |
+| Android | `npm run android:sync` then `./gradlew assembleRelease`; every change is installed on an Android 15 emulator, where `scripts/android-smoke.py` sets up the app, starts a call, types, speaks, ends and rates it |
 | README images | `npm run screenshots` renders the real app with sample data |

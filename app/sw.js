@@ -1,5 +1,5 @@
 // Offline app shell for the web/PWA build. Network-first for HTML, cache-first for everything else.
-const CACHE = 'vfc-0.3.0';
+const CACHE = 'vfc-0.3.1';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './styles/app.css', './assets/icons/icon.svg',
   './assets/fonts/urbanist-latin-wght-normal.woff2',

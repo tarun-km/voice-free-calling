@@ -25,7 +25,7 @@ def nodes():
     return out
 
 
-def find(label, cls=None, seconds=90):
+def find(label, cls=None, seconds=90, exact=False):
     end = time.time() + seconds
     while time.time() < end:
         seen = nodes()
@@ -34,7 +34,7 @@ def find(label, cls=None, seconds=90):
                 if name == 'Wait':
                     adb('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
         for name, c, b in seen:
-            if label.lower() in name.lower() and (not cls or c == cls) and b[3] > b[1]:
+            if (name == label if exact else label.lower() in name.lower()) and (not cls or c == cls) and b[3] > b[1]:
                 return b
         time.sleep(1)
     shot('failed')
@@ -43,8 +43,8 @@ def find(label, cls=None, seconds=90):
     sys.exit(1)
 
 
-def tap(label, cls=None):
-    b = find(label, cls)
+def tap(label, cls=None, exact=False):
+    b = find(label, cls, exact=exact)
     adb('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
     print('tapped', label, flush=True)
     time.sleep(1.5)
@@ -58,6 +58,9 @@ def shot(name):
 print(adb('install', '-r', APK).decode().strip())
 adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
 adb('shell', 'pm', 'clear', PKG)
+# A fresh emulator sometimes opens its own home-screen menu over us; go home, then start.
+adb('shell', 'input', 'keyevent', '3')
+time.sleep(3)
 adb('shell', 'am', 'start', '-n', f'{PKG}/.MainActivity')
 top = find('Voice-Free Calling')[1]
 shot('1-welcome')
@@ -81,12 +84,12 @@ time.sleep(2)
 tap('', 'EditText')  # the reply box
 adb('shell', 'input', 'text', 'Hello')
 time.sleep(2)
-find('Speak', 'Button')
+find('Speak', 'Button', exact=True)
 shot('6-typing-with-keyboard')
 adb('shell', 'input', 'keyevent', '4')
-tap('Speak', 'Button')
+tap('Speak', 'Button', exact=True)
 shot('7-conversation')
-tap('End', 'Button')
+tap('End', 'Button', exact=True)
 tap('It worked')
 find('Asha')
 shot('8-home-after')
