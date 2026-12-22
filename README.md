@@ -8,7 +8,7 @@
 
 | | |
 |---|---|
-| **Android** 8 or newer | [**Download the APK**](https://github.com/tarun-km/voice-free-calling/releases/latest/download/VoiceFreeCalling.apk) (under 1 MB). Open it and allow installing from your browser. |
+| **Android** 8 or newer | [**Download the APK**](https://github.com/tarun-km/voice-free-calling/releases/download/v0.2.0/VoiceFreeCalling.apk) (under 1 MB; the redesigned 0.3 is being checked). Open it and allow installing from your browser. |
 | **Windows** 10 or 11 | [**Download the installer**](https://github.com/tarun-km/voice-free-calling/releases/latest/download/VoiceFreeCalling-Setup.exe). Adds a desktop shortcut. Windows will warn that the publisher is unknown: choose *More info*, then *Run anyway*. |
 | **Any browser** | [**Open the web app**](https://tarun-km.github.io/voice-free-calling/). Works offline after the first visit. Captions need Chrome or Edge. |
 
