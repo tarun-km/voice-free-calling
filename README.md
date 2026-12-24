@@ -12,7 +12,7 @@
 | **Windows** 10 or 11 | [**Download the installer**](https://github.com/tarun-km/voice-free-calling/releases/latest/download/VoiceFreeCalling-Setup.exe). Adds a desktop shortcut. Windows will warn that the publisher is unknown: choose *More info*, then *Run anyway*. |
 | **Any browser** | [**Open the web app**](https://tarun-km.github.io/voice-free-calling/). Works offline after the first visit. Captions need Chrome or Edge. |
 
-Free, open source, no account, no ads. This is an early beta: it has been tested by machines, not yet by the people it is for. [Tell us what gets in your way](https://github.com/tarun-km/voice-free-calling/issues).
+Free, open source, no account, no ads. This is an early beta: it has been tested by machines, not yet by the people it is for. [Tell us what gets in your way](https://www.linkedin.com/in/tarun-km).
 
 ## How a call works
 
@@ -134,7 +134,7 @@ It lets them call without a helper.
 | MKT-003 Automated phone menus exclude deaf and speech-impaired callers | Relay/TRS services where they exist (limited and mostly absent in India); Google Call Screen and Live Caption on calls (English-centric) | 2/5 | No free relay in India; IVR menus are inaccessible; text-only helplines are rare. |
 | SMS-084 TTY and relay services are slow or unavailable | Text relay in some countries; none in India | 1/5 | Typed relay/call in India. |
 
-We only build where a real gap remains. If you know a free, working solution we missed, please open an issue: we would rather point people to it than duplicate it.
+We only build where a real gap remains. If you know a free, working solution we missed, please [tell us on LinkedIn](https://www.linkedin.com/in/tarun-km): we would rather point people to it than duplicate it.
 
 ## Problems this project solves
 
